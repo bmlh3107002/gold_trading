@@ -133,6 +133,26 @@ docker compose up -d
 - Script kiểm tra SHA-256 và **từ chối** nếu file hỏng hoặc backend/keycloak còn chạy.
 - Sau khi khôi phục, nếu trước đó đang **ACTIVE** thì hệ thống tự về **PAUSED**: phải kiểm tra rồi bấm mở lại.
 
+## Cảnh báo Telegram (KN-17)
+
+Container `canh-bao` gửi tin về Telegram của bạn khi: backend không phản hồi ≥ 10 phút, giá sống / nến M15 của MT5 ngừng ≥ 10 phút **trong giờ thị trường mở**, không đọc được DB, sao lưu lỗi / quá hạn; và báo lại khi đã chạy lại. Mỗi ngày **07:30 giờ VN** có một tin "Hệ thống vẫn chạy" — **sáng không thấy tin này = máy tắt / mất điện / mất mạng** (lúc đó máy không tự báo được). Container chỉ đọc, không đặt lệnh.
+
+Bật (một lần):
+
+1. Trong Telegram, nhắn **@BotFather** → `/newbot` → đặt tên → nhận **token** dạng `123456789:AA…`. Không gửi token cho ai, không dán vào chat.
+2. Nhắn một tin bất kỳ (ví dụ `hi`) cho bot vừa tạo.
+3. Lấy **chat id**: mở trình duyệt tới `https://api.telegram.org/bot<TOKEN>/getUpdates` (thay `<TOKEN>`), tìm `"chat":{"id":` — số sau đó là chat id.
+4. Thêm vào `.env`:
+
+   ```
+   GT_TELEGRAM_BOT_TOKEN=<token>
+   GT_TELEGRAM_CHAT_ID=<chat id>
+   ```
+
+5. `docker compose up -d canh-bao` → trong vài giây nhận tin "Dịch vụ cảnh báo đã khởi động". Không nhận được: `docker compose logs --tail 20 canh-bao` (log không bao giờ in token).
+
+Đổi ngưỡng / giờ tin sáng (tùy chọn, trong `.env`): `GT_ALERT_AFTER_MINUTES` (2–120, mặc định 10), `GT_ALERT_DAILY_AT` (mặc định `07:30`). Thiếu token → container tự tắt, không ảnh hưởng phần còn lại.
+
 ## Bật xác thực 2 lớp (khi muốn)
 
 Chưa bật theo lựa chọn của người dùng (2026-11-06). Bật sau, không cần sửa code: trang quản trị Keycloak → realm **gold-trading** → **Authentication** → **Required actions** → bật **Configure OTP** làm mặc định ("Set as default action"). Lần đăng nhập tới, Keycloak hiện mã QR để quét bằng Google Authenticator / Microsoft Authenticator.

@@ -3,7 +3,7 @@
 > File này **ngắn** và được nạp tự động mỗi lượt (qua `CLAUDE.md`). Chỉ giữ trạng thái hiện tại. Chi tiết nằm theo giai đoạn ở `docs/giai-doan/` — mỗi phiên chỉ mở **file của giai đoạn đang làm**.
 > Đặc tả gốc: `docs/huong-dan-chuc-nang/` (01–12). Sơ đồ: `docs/mo-hinh/`. Ghi chú kỹ thuật (bảng thành phần, quy ước code): `docs/ghi-chu-ky-thuat.md` — chỉ đọc mục liên quan.
 
-**Cập nhật lần cuối:** 2026-11-21 · **Nhánh làm việc:** `develop`
+**Cập nhật lần cuối:** 2026-12-02 · **Nhánh làm việc:** `develop`
 
 ## Trạng thái hiện tại
 
@@ -14,6 +14,7 @@
 - **Đánh giá độc lập GĐ0–GĐ4** ([file](docs/danh-gia/danh-gia-GD0-GD4.md)), Pha 2: KN-01/02/04 vào GĐ5; KN-16 hoãn. **17/11: gộp hết vào `develop`** (người dùng chọn): nhánh chờ (KN-03 0021, KN-05 0023, KN-13/14/15, KN-20 0022, KN-21, KN-26) + GĐ5. **Máy người dùng CHƯA dựng lại** — không dựng tới khi Gate GĐ1 + GĐ2 đóng (giữ đợt đếm 5 ngày); sau đó một lần dựng cho tất cả (lịch kiểm).
 - **GĐ5 song song (DEC-28)** — code ở `develop` từ 17/11 (migration 0024–0027; máy chưa dựng lại): bước 0–9 xong 16–17/11 (Risk thật RSK-10/11, hồ sơ rủi ro H1–H11, hạn mức, sổ cái paper, chiến lược v1, `cli kha-thi` + trang Rủi ro, sổ tham số + `protocol-1`). **Bước 10 (Gate GĐ5) phần sandbox xong 17/11**: case 5-C01..C16 đủ tên test (5-C13 làm nốt: đọc lại nhịp tim MT5 dưới khóa); RSK-07 xong (Risk tự chặn cờ spread giãn / biến động cao); bảng việc GĐ5 không còn mục dở; hướng dẫn kiểm trên máy bước A–E ở [`GD5-ke-hoach.md`](docs/ke-hoach/GD5-ke-hoach.md). Còn: kiểm trên máy (sau Gate GĐ1 + GĐ2, người dùng chọn lịch), Gate GĐ1→GĐ4 đóng, người dùng xác nhận. Chưa có lệnh thật.
 - **GĐ6 song song (DEC-29):** kế hoạch duyệt 17/11; code trên nhánh **`gd6-backtest`** (chưa vào `develop` tới sau Gate GĐ1 + GĐ2; migration **0028**). 23/11 xong phần không cần dữ liệu thật: bước 1, 2 (DB `gold_backtest` riêng + chốt chặn — CI tạo thử trên TimescaleDB; nạp CSV gồm H4 / D1; báo cáo dữ liệu; ngày lễ 2020–2023 **bản nháp** chờ đối chiếu dữ liệu sàn), 5, 6, 7, 8 (còn HTML), 9. **Q8 = A:** xuất nến từ 2020. Bước 0 (xuất nến MT5 ra `C:\gold-backtest`, chỉ đọc thử) **chưa làm** → bước 3–4 + đối chiếu ngày lễ / spread chờ. Không đóng trước GĐ5.
+- **KN-17 làm sớm (DEC-30, 02/12):** cảnh báo Telegram — container `canh-bao` (chỉ đọc; 10 phút; tin sáng 07:30; sao lưu; báo hồi phục). Code ở nhánh `claude/trusting-newton-d5iyag`, lên máy cùng lần dựng chung sau Gate; người dùng tạo bot theo `deploy/README.md`.
 - **Quản lý vốn (DEC-09):** rủi ro 0,25–0,5 %/lệnh + ngưỡng lỗ ngày/tuần là luật cứng; tài liệu "Quản lý vốn khi giao dịch vàng" **đã nhận 16/11** (số trong đó chỉ là ví dụ) → khung đưa vào kế hoạch GĐ5; số hồ sơ rủi ro người dùng đã chọn đủ H1–H11 (16/11).
 - Bài học: kiểm nguồn mới từ máy người dùng trước khi code; PowerShell không `\"` / `$`; đổi compose → tải lại file; **sau mỗi push kiểm CI** (migration 0009); chuỗi lệnh commit phải dừng khi ruff lỗi.
 - Bản đồ giai đoạn + bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
