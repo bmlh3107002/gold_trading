@@ -165,6 +165,40 @@ services:
     logging: *logging
     restart: unless-stopped
 
+  # Cảnh báo Telegram (KN-17, DEC-30): container RIÊNG để vẫn báo khi backend chết. Chỉ đọc
+  # (/api/health, DB, status.json sao lưu), không đặt lệnh. Thiếu token → tự tắt, không ảnh
+  # hưởng dịch vụ khác. Token + chat id CHỈ đặt trong .env (xem README, mục "Cảnh báo Telegram").
+  canh-bao:
+    image: gold_trading/backend:latest      # dùng chung image backend (dựng ở dịch vụ backend)
+    pull_policy: never
+    command: ["python", "-m", "gold_trading.ops.canh_bao"]
+    environment:
+      GT_TELEGRAM_BOT_TOKEN: ${GT_TELEGRAM_BOT_TOKEN:-}
+      GT_TELEGRAM_CHAT_ID: ${GT_TELEGRAM_CHAT_ID:-}
+      GT_ALERT_AFTER_MINUTES: ${GT_ALERT_AFTER_MINUTES:-10}
+      GT_ALERT_DAILY_AT: ${GT_ALERT_DAILY_AT:-07:30}
+      GT_ALERT_TZ: ${GT_ALERT_TZ:-Asia/Ho_Chi_Minh}
+      GT_ALERT_BACKEND_URL: http://backend:8000/api/health
+      # Lịch thị trường giống backend (chỉ báo giá / nến thiếu trong giờ mở cửa)
+      GT_DATA_SOURCE: ${GT_DATA_SOURCE:-SAMPLE}
+      GT_BROKER_SESSIONS: ${GT_BROKER_SESSIONS:-}
+      GT_BROKER_SERVER_TZ: ${GT_BROKER_SERVER_TZ:-}
+      GT_BROKER_SPECIAL_HOURS: ${GT_BROKER_SPECIAL_HOURS:-}
+      GT_BROKER_SPECIAL_HOURS_VERSION: ${GT_BROKER_SPECIAL_HOURS_VERSION:-}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gold}:${POSTGRES_PASSWORD:-gold-local-only}@db:5432/${POSTGRES_DB:-gold_trading}
+      GT_BACKUP_DIR: /backups
+    volumes:
+      - ${GT_BACKUP_DIR:-./backups}:/backups:ro
+    healthcheck:
+      disable: true                         # image backend kiểm cổng 8000 — container này không mở cổng
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    logging: *logging
+    restart: unless-stopped
+
   frontend:
     image: gold_trading/frontend:latest
     build:
