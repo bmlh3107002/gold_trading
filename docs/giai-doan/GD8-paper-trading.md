@@ -34,7 +34,7 @@
 
 ## Quyết định
 
-- **DEC-30 (người dùng 2026-12-02): làm sớm KN-17 — cảnh báo Telegram** (phần của OPS-09), trước Gate GĐ1 + GĐ2, để giữ chuỗi "≥ 5 ngày chạy liên tục" (biết ngay khi hở dữ liệu ban đêm). Người dùng chọn: báo sau **10 phút**; tin "vẫn sống" **07:30 giờ VN mỗi ngày** (cả cuối tuần); báo thêm **sao lưu lỗi / quá hạn** và **báo khi đã chạy lại**; không báo ổ đĩa, không báo Safety (để sau). Code nằm ở nhánh, **lên máy cùng lần dựng chung sau Gate** (đang cấm dựng lại). Không ảnh hưởng quyết định giao dịch (chỉ đọc, không đặt lệnh).
+- **DEC-30 (người dùng 2026-12-02): làm sớm KN-17 — cảnh báo Telegram** (phần của OPS-09), trước Gate GĐ1 + GĐ2, để giữ chuỗi "≥ 5 ngày chạy liên tục" (biết ngay khi hở dữ liệu ban đêm). Người dùng chọn: báo sau **10 phút**; tin "vẫn sống" **07:30 giờ VN mỗi ngày** (cả cuối tuần); báo thêm **sao lưu lỗi / quá hạn** và **báo khi đã chạy lại**; không báo ổ đĩa, không báo Safety (để sau). Code vào `develop` 02/12 (người dùng chọn), **lên máy cùng lần dựng chung sau Gate** (đang cấm dựng lại). Không ảnh hưởng quyết định giao dịch (chỉ đọc, không đặt lệnh).
 
 ## Nhật ký
 

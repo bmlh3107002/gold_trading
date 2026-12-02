@@ -274,7 +274,7 @@ Người dùng chọn từng cái; khuyến nghị thuộc GĐ5+ chỉ được 
 | KN-14 | NÊN | GĐ4 | **xong** (16/11, nhánh riêng — chờ sau Gate GĐ1 + GĐ2); nhật ký GĐ4 |
 | KN-15 | NÊN | GĐ3 | **xong** (16/11, nhánh riêng — chờ sau Gate GĐ1 + GĐ2); `technical-1.6.0`, `regime-1.2.0`; nhật ký GĐ3 |
 | KN-16 | NÊN | Vận hành | **hoãn** — người dùng chọn chưa làm (16/11); hỏi lại trước khi chạy thật |
-| KN-17 | NÊN | GĐ8 (sớm) | **làm sớm** (DEC-30, 02/12): container `canh-bao`, Telegram; code ở nhánh, lên máy sau Gate GĐ1 + GĐ2; nhật ký GĐ8 (OPS-09) |
+| KN-17 | NÊN | GĐ8 (sớm) | **làm sớm** (DEC-30, 02/12): container `canh-bao`, Telegram; đã vào `develop` 02/12, lên máy sau Gate GĐ1 + GĐ2; nhật ký GĐ8 (OPS-09) |
 | KN-18 | NÊN | Vận hành | chờ bạn quyết |
 | KN-19 | NÊN | Vận hành | chờ duyệt |
 | KN-21 | CÓ THỂ | GĐ0 | **xong** (16/11, nhánh riêng — chờ sau Gate GĐ1 + GĐ2); nhật ký GĐ0 |
