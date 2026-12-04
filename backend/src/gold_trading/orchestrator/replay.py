@@ -24,7 +24,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from gold_trading.common.time import utcnow
 from gold_trading.orchestrator import scanner
@@ -41,6 +41,7 @@ JOB_LOOKBACK = timedelta(days=3)
 class ReplayReport:
     start: datetime
     end: datetime
+    since: datetime | None = None        # chỉ so phần biết / tạo sau mốc này (``--since``)
     live_events: Counter = field(default_factory=Counter)
     replay_events: Counter = field(default_factory=Counter)
     only_live: list = field(default_factory=list)
@@ -82,9 +83,10 @@ def replay_events(*, candle_store, record_store, analyst_store, start: datetime,
     return mem
 
 
-def compare_events(live, mem, end: datetime, rep: ReplayReport) -> None:
-    lv = {e.event_id: e for e in live.events(until=end)}
-    rp = {e.event_id: e for e in mem.events(until=end)}
+def compare_events(live, mem, end: datetime, rep: ReplayReport,
+                   since: datetime | None = None) -> None:
+    lv = {e.event_id: e for e in live.events(until=end, since=since)}
+    rp = {e.event_id: e for e in mem.events(until=end, since=since)}
     rep.live_events = Counter(e.event_type.value for e in lv.values())
     rep.replay_events = Counter(e.event_type.value for e in rp.values())
     rep.only_live = sorted((lv[k] for k in lv.keys() - rp.keys()), key=lambda e: e.order_key())
@@ -94,7 +96,7 @@ def compare_events(live, mem, end: datetime, rep: ReplayReport) -> None:
 
 
 def compare_fast_lane(live, live_blocks, mem, handler_factory: Callable, start: datetime,
-                      end: datetime, rep: ReplayReport) -> None:
+                      end: datetime, rep: ReplayReport, since: datetime | None = None) -> None:
     from gold_trading.risk.fast_lane import HANDLER_VERSION
 
     blocks = BlockStore()
@@ -107,7 +109,7 @@ def compare_fast_lane(live, live_blocks, mem, handler_factory: Callable, start: 
             continue
         if r.last.state is not JobState.SUCCEEDED:
             continue                    # chưa xong / lỗi lúc chạy thật: xem lệnh cấm lỗi bên dưới
-        if r.job.created_at > end:
+        if r.job.created_at > end or (since is not None and r.job.created_at <= since):
             continue
         rep.fast_lane_compared += 1
         x = replay_jobs.get(r.job.job_key)
@@ -115,7 +117,7 @@ def compare_fast_lane(live, live_blocks, mem, handler_factory: Callable, start: 
                 or x.last.output_ref != r.last.output_ref:
             rep.fast_lane_diff.append((r.subject, r.last.output_ref,
                                        None if x is None else x.last.output_ref))
-    for b in live_blocks.created_between(start - JOB_LOOKBACK, end):
+    for b in live_blocks.created_between(start - JOB_LOOKBACK if since is None else since, end):
         if b.kind is BlockKind.SPREAD or b.kind is BlockKind.LATENCY:
             continue                    # spread: từ giá theo giây (4c), không qua sự kiện
         if b.reason_code == "FAST_LANE_ERROR":
@@ -164,16 +166,25 @@ def compare_technical(analyst_store, market, start: datetime, end: datetime,
 
 def run(*, live, live_blocks, candle_store, record_store, analyst_store, market,
         handler_factory: Callable, now: datetime, step: timedelta = STEP,
-        technical_check: bool = True) -> ReplayReport | None:
+        technical_check: bool = True, since: datetime | None = None) -> ReplayReport | None:
+    """``since``: chỉ so sự kiện biết sau mốc này, job / lệnh cấm tạo sau mốc này, kết quả kỹ thuật
+    tính sau mốc này (DEC-31: so từ lúc dựng bản sửa khóa ``OUTPUT_EXPIRED``; trước đó nhật ký thật
+    dùng khóa cũ). Lần quét đầu tại ``since`` vẫn nhìn lùi như lần đầu chạy thật."""
     start = live.first_recorded_at()
     if start is None:
         return None
     end = now - SETTLE
-    rep = ReplayReport(start=start, end=end)
+    if since is not None and since <= start:
+        since = None                      # mốc trước lần chạy đầu = so toàn bộ
+    if since is not None and since >= end:
+        raise ValueError("--since phải trước lúc chạy replay ít nhất 1 phút")
+    if since is not None:
+        start = since
+    rep = ReplayReport(start=start, end=end, since=since)
     mem = replay_events(candle_store=candle_store, record_store=record_store,
                         analyst_store=analyst_store, start=start, end=end, step=step)
-    compare_events(live, mem, end, rep)
-    compare_fast_lane(live, live_blocks, mem, handler_factory, start, end, rep)
+    compare_events(live, mem, end, rep, since)
+    compare_fast_lane(live, live_blocks, mem, handler_factory, start, end, rep, since)
     if technical_check and market is not None:
         compare_technical(analyst_store, market, start, end, rep)
     rep.multi_success = live.multi_success_jobs()
@@ -189,7 +200,10 @@ def _fmt_event(e) -> str:
 
 def report_text(rep: ReplayReport, limit: int = 10) -> str:
     L = [f"Chạy lại nhật ký sự kiện từ {rep.start:%d/%m/%Y %H:%M} tới {rep.end:%d/%m/%Y %H:%M} "
-         "UTC (chỉ đọc, không ghi DB)", ""]
+         "UTC (chỉ đọc, không ghi DB)"]
+    if rep.since is not None:
+        L.append(f"Chỉ so phần sau {rep.since:%d/%m/%Y %H:%M} UTC (--since)")
+    L.append("")
     ok_ev = not (rep.only_live or rep.only_replay or rep.event_diff)
     L.append(f"1. Sự kiện: {'ĐẠT' if ok_ev else 'KHÔNG ĐẠT'} — thật {sum(rep.live_events.values())}"
              f", chạy lại {sum(rep.replay_events.values())}")
@@ -230,10 +244,19 @@ def report_text(rep: ReplayReport, limit: int = 10) -> str:
     return "\n".join(L)
 
 
+def _parse_since(v: str) -> datetime:
+    t = datetime.fromisoformat(v)
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=UTC)         # không ghi múi giờ = UTC
+    return t.astimezone(UTC)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m gold_trading.orchestrator.replay")
     ap.add_argument("--step-minutes", type=int, default=5)
     ap.add_argument("--no-technical", action="store_true")
+    ap.add_argument("--since", type=_parse_since, default=None,
+                    help="chỉ so từ mốc này (UTC, vd. 2026-12-05T03:00) — DEC-31")
     a = ap.parse_args(argv)
     url = os.environ.get("DATABASE_URL")
     if not url:
@@ -260,7 +283,7 @@ def main(argv=None) -> int:
               analyst_store=SqlAnalystOutputStore(engine), market=market,
               handler_factory=lambda bs: fast_lane_handler(bs, records, cal),
               now=utcnow(), step=timedelta(minutes=max(a.step_minutes, 1)),
-              technical_check=not a.no_technical)
+              technical_check=not a.no_technical, since=a.since)
     if rep is None:
         print("Nhật ký sự kiện trống — bộ điều phối chưa chạy lần nào.")
         return 2

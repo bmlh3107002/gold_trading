@@ -171,3 +171,49 @@ def test_empty_log_returns_none():
     assert RP.run(live=OrchestratorStore(), live_blocks=BlockStore(), candle_store=None,
                   record_store=None, analyst_store=None, market=None,
                   handler_factory=lambda b: None, now=START) is None
+
+
+# ================================================== DEC-31: so từ mốc dựng bản sửa (--since)
+
+def _legacy_expired(t):
+    """Sự kiện hết hạn ghi bằng khóa cũ (``output_id[:64]``) — như nhật ký thật trước 04/12."""
+    oid = "macro:macro-1.1.0:MT5:pf_8280d72c9c5de2190d17e511:XAUUSD:M15:2026-11-16T16:02:01"
+    return Event(EventType.OUTPUT_EXPIRED, "macro:MT5:pf_8280d72c9c5de2190d17e511:XAUUSD:M15",
+                 oid[:64], occurred_at=t, known_at=t,
+                 payload={"analyst_id": "macro", "output_id": oid})
+
+
+def test_replay_since_skips_legacy_part_but_still_checks_after(stores):
+    cs, ast, rs, orch, bs = stores
+    market, rs, now = live_run_clean(stores, seed=4)
+    orch.record_event(_legacy_expired(START + 5 * M), recorded_at=START + 5 * M)
+    full = do_replay(stores, market, now, technical_check=False)
+    assert not full.ok and len(full.only_live) == 1        # phần cũ: khóa khác → không so được
+    since = START + 10 * M                                 # trước CPI (START + 50 phút)
+    rep = do_replay(stores, market, now, since=since)
+    txt = RP.report_text(rep)
+    assert rep.ok, txt
+    assert rep.start == since and "Chỉ so phần sau" in txt
+    assert rep.live_events["ACTUAL_RELEASED"] == 3 and rep.fast_lane_compared == 5
+    assert rep.blocks_compared >= 2 and rep.technical_compared >= 1
+    # sửa lén SAU mốc vẫn bị bắt
+    orch.record_event(Event(EventType.NEWS_PUBLISHED, "fake:y", "r0", occurred_at=now - M,
+                            known_at=now - M, payload={"source": "fake"}), recorded_at=now)
+    rep = do_replay(stores, market, now, since=since, technical_check=False)
+    assert [e.subject for e in rep.only_live] == ["fake:y"]
+
+
+def test_replay_since_bounds():
+    stores = (InMemoryCandleStore(), InMemoryAnalystOutputStore(),
+              load_calendars(PointInTimeStore()), OrchestratorStore(), BlockStore())
+    market, rs, now = live_run_clean(stores, seed=5)
+    # mốc trước lần chạy đầu → so toàn bộ (như không có --since)
+    rep = do_replay(stores, market, now, since=START - 10 * 24 * 60 * M, technical_check=False)
+    assert rep.since is None and rep.ok
+    with pytest.raises(ValueError):
+        do_replay(stores, market, now, since=now + M, technical_check=False)
+
+
+def test_parse_since_utc():
+    assert RP._parse_since("2026-12-05T03:00") == datetime(2026, 12, 5, 3, 0, tzinfo=UTC)
+    assert RP._parse_since("2026-12-05T10:00+07:00") == datetime(2026, 12, 5, 3, 0, tzinfo=UTC)

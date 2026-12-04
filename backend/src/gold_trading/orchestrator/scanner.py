@@ -8,6 +8,7 @@ tới giờ.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -71,10 +72,19 @@ def _since(orch, types, now: datetime) -> datetime:
     return (max(marks) - OVERLAP) if marks else now - FIRST_LOOKBACK
 
 
+def expired_version(output_id: str) -> str:
+    """Phiên bản sự kiện ``OUTPUT_EXPIRED`` = sha256 (64 ký tự hex) của ``output_id`` **đầy đủ**.
+
+    Trước 04/12/2026 dùng ``output_id[:64]`` (cột ``event_version`` dài 64): mã macro theo nguồn
+    giá bị cắt ngay giữa ngày tháng (``...:M15:202``) → mọi lần hết hạn sau lần đầu trùng khóa và
+    bị bỏ; Technical trùng khi hai kết quả cùng nến. Replay Gate GĐ2 phát hiện (DEC-31)."""
+    return hashlib.sha256(output_id.encode()).hexdigest()
+
+
 def expired_event(x) -> Event:
     return Event(EventType.OUTPUT_EXPIRED,
                  f"{x.analyst_id}:{x.source}:{x.feed}:{x.symbol}:{x.timeframe}",
-                 x.output_id[:64], occurred_at=x.expires_at, known_at=x.expires_at,
+                 expired_version(x.output_id), occurred_at=x.expires_at, known_at=x.expires_at,
                  payload={"analyst_id": x.analyst_id, "output_id": x.output_id[:128]})
 
 

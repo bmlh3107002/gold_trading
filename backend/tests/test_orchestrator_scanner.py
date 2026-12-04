@@ -162,3 +162,73 @@ def test_event_mapping():
     assert m("cftc_cot_gold", "positioning") is EventType.POSITIONING_UPDATED
     assert m("treasury_press", "news") is EventType.NEWS_PUBLISHED
     assert isinstance(S.record_event, object) and Event
+
+
+# ================================================== DEC-31: khóa OUTPUT_EXPIRED không cắt 64 ký tự
+
+class _Expired:
+    """Kho analyst giả: trả sẵn danh sách kết quả hết hạn trong ``(lo, hi]``."""
+
+    def __init__(self, items):
+        self.items = items
+
+    def expired_unreplaced(self, lo, hi):
+        return [x for x in self.items if lo < x.expires_at <= hi]
+
+
+def _orch(kind, tmp_path):
+    if kind == "memory":
+        return OrchestratorStore()
+    repo = SqlRepository.from_url(f"sqlite:///{tmp_path / 'x.db'}")
+    repo.create_all()
+    return SqlOrchestratorStore(repo.engine)
+
+
+def test_expired_version_is_full_sha256():
+    # tham chiếu: sha256("abc") theo FIPS 180-2
+    assert S.expired_version("abc") == \
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert len(S.expired_version("x" * 500)) == 64           # vừa cột event_version (64)
+
+
+@pytest.mark.parametrize("kind", ["memory", "sqlite"])
+def test_macro_expiries_on_different_days_are_distinct_events(kind, tmp_path):
+    """Lỗi thật 04/12 (máy người dùng): mã macro theo nguồn giá cắt 64 ký tự còn ``...:M15:202``
+    → lần hết hạn thứ hai trở đi trùng khóa, bị bỏ. Nay mỗi lần hết hạn là một sự kiện."""
+    from gold_trading.storage.analyst_outputs import ExpiredOutput
+    feed = "pf_8280d72c9c5de2190d17e511"
+    t1 = datetime(2026, 11, 16, 16, 2, 1, tzinfo=UTC)
+    t2 = datetime(2026, 11, 18, 9, 30, tzinfo=UTC)
+    ids = [f"macro:macro-1.1.0:MT5:{feed}:XAUUSD:M15:{t:%Y-%m-%dT%H:%M:%S}+00:00:{h}"
+           for t, h in ((t1, "aaaaaaaaaaaaaaaa"), (t2, "bbbbbbbbbbbbbbbb"))]
+    assert ids[0][:64] == ids[1][:64]                     # đúng điều kiện gây lỗi
+    items = [ExpiredOutput("macro", "XAUUSD", "M15", "MT5", feed, i, t + timedelta(hours=2))
+             for i, t in zip(ids, (t1, t2), strict=True)]
+    orch = _orch(kind, tmp_path)
+    S.scan(orch=orch, candle_store=None, record_store=None, now=t2 + timedelta(hours=3),
+           since=t1, analyst_store=_Expired(items))
+    evs = orch.events(until=t2 + timedelta(hours=3), event_type=EventType.OUTPUT_EXPIRED)
+    assert [e.payload["output_id"] for e in evs] == ids
+    assert len({e.event_id for e in evs}) == 2
+
+
+@pytest.mark.parametrize("kind", ["memory", "sqlite"])
+def test_two_outputs_same_candle_same_expiry_deterministic(kind, tmp_path):
+    """Hai kết quả Technical cùng nến (khác dấu vân tay), cùng giờ hết hạn: trước đây trùng khóa và
+    bản giữ lại tùy thứ tự đọc (chạy thật ≠ replay). Nay hai sự kiện, đọc theo thứ tự nào cũng
+    như nhau."""
+    from gold_trading.storage.analyst_outputs import ExpiredOutput
+    exp = datetime(2026, 12, 2, 21, 17, tzinfo=UTC)
+    base = "technical:technical-1.5.0:MT5:XAUUSD:M15:2026-12-02T21:00:00+00:00:"
+    items = [ExpiredOutput("technical", "XAUUSD", "M15", "MT5", "pf_ab", base + h, exp)
+             for h in ("1111111111111111", "2222222222222222")]
+    got = []
+    for i in range(2):
+        (tmp_path / str(i)).mkdir()
+        got.append(_orch(kind, tmp_path / str(i)))
+    for orch, order in zip(got, (items, items[::-1]), strict=True):
+        S.scan(orch=orch, candle_store=None, record_store=None, now=exp + timedelta(minutes=1),
+               since=exp - timedelta(minutes=1), analyst_store=_Expired(order))
+    sigs = [[(e.event_id, e.payload["output_id"]) for e in
+             o.events(until=exp + timedelta(minutes=1))] for o in got]
+    assert len(sigs[0]) == 2 and sigs[0] == sigs[1]
