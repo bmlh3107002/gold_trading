@@ -60,21 +60,23 @@ def test_utc_broker_d1_is_utc_midnight():
 
 
 def test_nonexistent_boundary_uses_moment_clock_passes_it():
-    # America/Santiago tiến giờ lúc 00:00 → 01:00 ngày 06/09/2026: 00:00 không tồn tại.
+    # America/Santiago tiến giờ lúc 00:00 → 01:00 ngày 03/09/2023: 00:00 không tồn tại.
+    # Dùng năm đã qua: luật tương lai trong tzdata còn đổi (Cuba đổi luật 2026 làm hỏng CI 04/12).
     tz = ZoneInfo("America/Santiago")
-    open_ = datetime(2026, 9, 5, 0, 0, tzinfo=tz).astimezone(UTC)  # 04:00 UTC (−04)
-    assert open_ == u(2026, 9, 5, 4)
+    open_ = datetime(2023, 9, 2, 0, 0, tzinfo=tz).astimezone(UTC)  # 04:00 UTC (−04)
+    assert open_ == u(2023, 9, 2, 4)
     close = D1.close_time(open_, tz)
-    # Đồng hồ server nhảy 00:00 −04 → 01:00 −03 lúc 04:00 UTC ngày 06/09
-    assert close == u(2026, 9, 6, 4)
+    # Đồng hồ server nhảy 00:00 −04 → 01:00 −03 lúc 04:00 UTC ngày 03/09
+    assert close == u(2023, 9, 3, 4)
     assert close.astimezone(tz).hour == 1
 
 
 def test_ambiguous_boundary_takes_later_never_early():
-    # America/Havana lùi giờ 01:00 CDT → 00:00 CST ngày 01/11/2026: 00:00 xuất hiện 2 lần
+    # America/Havana lùi giờ 01:00 CDT → 00:00 CST ngày 05/11/2023: 00:00 xuất hiện 2 lần
+    # (năm đã qua: tzdata mới trên CI 29/11/2026 bỏ lùi giờ Cuba 2026 → test cũ hỏng)
     tz = ZoneInfo("America/Havana")
-    open_ = u(2026, 10, 31, 4)  # 00:00 CDT
-    first, second = u(2026, 11, 1, 4), u(2026, 11, 1, 5)
+    open_ = u(2023, 11, 4, 4)  # 00:00 CDT
+    first, second = u(2023, 11, 5, 4), u(2023, 11, 5, 5)
     assert first.astimezone(tz).replace(tzinfo=None) == second.astimezone(tz).replace(tzinfo=None)
     assert D1.close_time(open_, tz) == second  # muộn hơn: không coi nến đã đóng sớm
 
