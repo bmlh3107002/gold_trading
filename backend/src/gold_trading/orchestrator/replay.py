@@ -13,14 +13,17 @@ chạy được khi backend đang chạy, không ghi gì vào DB. Ba phần so:
 
 Thêm: không job nào có hơn một lần ``SUCCEEDED`` (không nhân đôi output).
 
-Lệnh (trong container backend): ``python -m gold_trading.orchestrator.replay``.
+Lệnh (trong container backend): ``python -m gold_trading.orchestrator.replay``. Tiến độ (khoảng
+quét, x/N bước, thời gian đã chạy / ước còn lại) in ra **stderr**; báo cáo cuối in ra stdout.
 """
 
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import sys
+import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -35,6 +38,42 @@ from gold_trading.risk.blocks import BlockKind, BlockStore
 STEP = timedelta(minutes=5)
 SETTLE = timedelta(minutes=1)        # bỏ phút cuối: bộ điều phối thật có thể chưa quét tới
 JOB_LOOKBACK = timedelta(days=3)
+PROGRESS_PARTS = 20                  # in tiến độ ~mỗi 5 % (và luôn in bước cuối)
+
+Say = Callable[[str], None]
+
+
+def _mmss(sec: float) -> str:
+    sec = max(int(sec), 0)
+    h, r = divmod(sec, 3600)
+    return f"{h}:{r // 60:02d}:{r % 60:02d}" if h else f"{r // 60}:{r % 60:02d}"
+
+
+class Progress:
+    """In tiến độ một phần dài ("Sự kiện", "Phân tích kỹ thuật") — chỉ để người chạy biết lệnh
+    còn sống và ước thời gian còn lại; không ảnh hưởng kết quả so. ``say=None`` → im lặng."""
+
+    def __init__(self, say: Say | None, label: str, total: int,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.say, self.label, self.total, self.clock = say, label, total, clock
+        self.t0 = clock()
+        self.every = max(1, math.ceil(total / PROGRESS_PARTS))
+        self.last = 0
+
+    def update(self, done: int, note: str = "") -> None:
+        if self.say is None or done <= self.last:
+            return
+        if done < self.total and done - self.last < self.every:
+            return
+        self.last = done
+        el = self.clock() - self.t0
+        msg = f"{self.label}: {done}/{self.total} ({done * 100 // max(self.total, 1)} %)"
+        if note:
+            msg += f" — {note}"
+        msg += f" — đã {_mmss(el)}"
+        if done < self.total:
+            msg += f", còn ~{_mmss(el / done * (self.total - done))}"
+        self.say(msg)
 
 
 @dataclass
@@ -68,18 +107,28 @@ def _event_sig(e) -> tuple:
             sorted(e.payload.items()))
 
 
+def scan_steps(start: datetime, end: datetime, step: timedelta) -> int:
+    """Số lần quét của ``replay_events``: lần đầu + mỗi ``step`` (bước cuối có thể ngắn hơn)."""
+    return 1 + (math.ceil((end - start) / step) if end > start else 0)
+
+
 def replay_events(*, candle_store, record_store, analyst_store, start: datetime, end: datetime,
-                  step: timedelta = STEP) -> OrchestratorStore:
+                  step: timedelta = STEP, say: Say | None = None) -> OrchestratorStore:
     """Quét lại vào kho trong bộ nhớ: lần đầu tại ``start`` (nhìn lùi như lần đầu chạy thật),
     rồi từng ``step`` tới ``end``."""
     mem = OrchestratorStore()
+    pg = Progress(say, "1. Sự kiện", scan_steps(start, end, step))
     t = start
     scanner.scan(orch=mem, candle_store=candle_store, record_store=record_store,
                  analyst_store=analyst_store, now=t)
+    n = 1
+    pg.update(n, f"tới {t:%d/%m %H:%M} UTC")
     while t < end:
         t = min(t + step, end)
         scanner.scan(orch=mem, candle_store=candle_store, record_store=record_store,
                      analyst_store=analyst_store, now=t)
+        n += 1
+        pg.update(n, f"tới {t:%d/%m %H:%M} UTC")
     return mem
 
 
@@ -146,10 +195,11 @@ class _Capture:
 
 
 def compare_technical(analyst_store, market, start: datetime, end: datetime,
-                      rep: ReplayReport) -> None:
+                      rep: ReplayReport, say: Say | None = None) -> None:
     from gold_trading.analysts import technical
     from gold_trading.analysts.runner import TechnicalRunner
 
+    todo = []
     for (aid, feed, _sym, _tf, _src, output_id, computed_at) in \
             analyst_store.computed_between(start, end):
         if aid != technical.ANALYST_ID:
@@ -157,19 +207,28 @@ def compare_technical(analyst_store, market, start: datetime, end: datetime,
         if f":{technical.VERSION}:" not in output_id:
             rep.technical_skipped_version += 1     # tính bằng phiên bản cũ → không so được
             continue
+        todo.append((feed, output_id, computed_at))
+    if say is not None and not todo:
+        say("3. Phân tích kỹ thuật: 0 kết quả cần tính lại")
+    pg = Progress(say, "3. Phân tích kỹ thuật", len(todo))
+    for i, (feed, output_id, computed_at) in enumerate(todo, 1):
         cap = _Capture()
         TechnicalRunner(market, cap, feeds=lambda f=feed: [f]).run_feed(feed, computed_at)
         rep.technical_compared += 1
         if cap.ids != [output_id]:
             rep.technical_diff.append((feed, computed_at, output_id, cap.ids))
+        pg.update(i, f"tới {computed_at:%d/%m %H:%M} UTC")
 
 
 def run(*, live, live_blocks, candle_store, record_store, analyst_store, market,
         handler_factory: Callable, now: datetime, step: timedelta = STEP,
-        technical_check: bool = True, since: datetime | None = None) -> ReplayReport | None:
+        technical_check: bool = True, since: datetime | None = None,
+        say: Say | None = None) -> ReplayReport | None:
     """``since``: chỉ so sự kiện biết sau mốc này, job / lệnh cấm tạo sau mốc này, kết quả kỹ thuật
     tính sau mốc này (DEC-31: so từ lúc dựng bản sửa khóa ``OUTPUT_EXPIRED``; trước đó nhật ký thật
-    dùng khóa cũ). Lần quét đầu tại ``since`` vẫn nhìn lùi như lần đầu chạy thật."""
+    dùng khóa cũ). Lần quét đầu tại ``since`` vẫn nhìn lùi như lần đầu chạy thật.
+
+    ``say``: nơi in tiến độ (lệnh dòng lệnh: stderr); ``None`` = im lặng. Không đổi kết quả."""
     start = live.first_recorded_at()
     if start is None:
         return None
@@ -181,13 +240,29 @@ def run(*, live, live_blocks, candle_store, record_store, analyst_store, market,
     if since is not None:
         start = since
     rep = ReplayReport(start=start, end=end, since=since)
+    t0 = time.monotonic()
+    if say is not None:
+        say(f"Chạy lại {start:%d/%m/%Y %H:%M} → {end:%d/%m/%Y %H:%M} UTC"
+            + (" (--since)" if since is not None else "")
+            + f": {scan_steps(start, end, step)} lần quét sự kiện (mỗi "
+            f"{step.total_seconds() / 60:g} phút), rồi làn nhanh"
+            + (", phân tích kỹ thuật" if technical_check and market is not None else "")
+            + ". Chỉ đọc — đừng tắt lệnh; báo cáo in khi xong.")
     mem = replay_events(candle_store=candle_store, record_store=record_store,
-                        analyst_store=analyst_store, start=start, end=end, step=step)
+                        analyst_store=analyst_store, start=start, end=end, step=step, say=say)
     compare_events(live, mem, end, rep, since)
+    if say is not None:
+        say("2. Làn nhanh: đang chạy lại job FAST_LANE…")
+    t1 = time.monotonic()
     compare_fast_lane(live, live_blocks, mem, handler_factory, start, end, rep, since)
+    if say is not None:
+        say(f"2. Làn nhanh: xong — {rep.fast_lane_compared} job, {rep.blocks_compared} lệnh cấm"
+            f" — {_mmss(time.monotonic() - t1)}")
     if technical_check and market is not None:
-        compare_technical(analyst_store, market, start, end, rep)
+        compare_technical(analyst_store, market, start, end, rep, say=say)
     rep.multi_success = live.multi_success_jobs()
+    if say is not None:
+        say(f"Xong sau {_mmss(time.monotonic() - t0)} — báo cáo bên dưới.")
     return rep
 
 
@@ -251,6 +326,10 @@ def _parse_since(v: str) -> datetime:
     return t.astimezone(UTC)
 
 
+def _stderr(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m gold_trading.orchestrator.replay")
     ap.add_argument("--step-minutes", type=int, default=5)
@@ -283,7 +362,7 @@ def main(argv=None) -> int:
               analyst_store=SqlAnalystOutputStore(engine), market=market,
               handler_factory=lambda bs: fast_lane_handler(bs, records, cal),
               now=utcnow(), step=timedelta(minutes=max(a.step_minutes, 1)),
-              technical_check=not a.no_technical, since=a.since)
+              technical_check=not a.no_technical, since=a.since, say=_stderr)
     if rep is None:
         print("Nhật ký sự kiện trống — bộ điều phối chưa chạy lần nào.")
         return 2
