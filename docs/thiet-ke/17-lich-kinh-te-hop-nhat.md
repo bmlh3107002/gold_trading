@@ -77,5 +77,8 @@ Bộ nạp BEA/DOL đã lưu mỗi lần sửa số thành revision mới (khôn
 | `IC4WSA` trung bình 4 tuần | 5.000 | trung bình nên sửa nhỏ hơn |
 | `CCSA` đơn tiếp tục | 30.000 | mức lớn hơn nhiều (~1,9 triệu) |
 | Mức chỉ số PCE (`DPCERG`, `DPCCRG`) và series khác | không có → `NO_THRESHOLD` | không đoán ngưỡng; mức chỉ số đổi theo năm gốc |
+| BLS (`bls_values`: NFP `CES0000000001`, lương giờ, thất nghiệp, CPI, PPI) — thêm 06/12/2026 | không có → `NO_THRESHOLD` | người dùng chọn liệt kê cho đủ; chưa có dữ liệu để đặt ngưỡng. Đổi chú thích (BLS bỏ "P" sơ bộ) cũng là một revision → in `chú thích P → -`, độ lệch có thể bằng 0 |
+
+Chỉ `cli lich` dùng bảng này (hiển thị, cảnh báo) — không chỗ quyết định nào đọc.
 
 Không có số / không phải số → `NOT_COMPARABLE` (không coi trống là 0, 1C-C01). Cờ **chỉ cảnh báo**, GĐ1 không dùng để chặn/cho phép giao dịch. Lệnh `cli lich` in các lần sửa 60 ngày qua.

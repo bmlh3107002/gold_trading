@@ -1077,7 +1077,8 @@ def _lich(days: int, env=None, store=None, now=None, check_log=None) -> int:
         print("Sửa số kỳ trước (60 ngày qua):")
         for r in revs:
             print(f"  {r.logical_key} rev {r.revision}: {r.previous_value} → {r.value}"
-                  f" ({r.delta if r.delta is not None else '?'}) {r.flag}")
+                  f" ({r.delta if r.delta is not None else '?'}) {r.flag}"
+                  f"{f'  chú thích {r.footnote_change}' if r.footnote_change else ''}")
     return 0
 
 

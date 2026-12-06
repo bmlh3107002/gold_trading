@@ -1,6 +1,6 @@
 """Bảng sửa số kỳ trước (ING-19) + cờ "sửa lớn" (1C-C08) — GĐ1 bước 8g-3.
 
-Bộ nạp BEA / DOL đã lưu mỗi lần nguồn đổi số thành một **revision mới** (không viết lại quá
+Bộ nạp BEA / DOL / BLS đã lưu mỗi lần nguồn đổi số thành một **revision mới** (không viết lại quá
 khứ). Mô-đun này chỉ **đọc**: tại ``as_of``, liệt kê các số có revision > 0 đã biết, so với
 revision ngay trước, gắn cờ ``LARGE_REVISION`` khi độ lệch tuyệt đối ≥ ngưỡng của series.
 
@@ -28,7 +28,8 @@ LARGE_REVISION: dict[str, Decimal] = {
     "IC4WSA": Decimal("5000"),    # trung bình 4 tuần (người)
     "CCSA": Decimal("30000"),     # đơn tiếp tục (người)
 }
-VALUE_SOURCES = ("bea_nipa", "dol_claims")
+# BLS (06/12/2026, người dùng chọn): chưa có ngưỡng → NO_THRESHOLD (không đoán ngưỡng).
+VALUE_SOURCES = ("bea_nipa", "dol_claims", "bls_values")
 
 
 def _num(v) -> Decimal | None:
@@ -53,6 +54,8 @@ class Revision:
     known_at: datetime
     flag: str                     # LARGE_REVISION / SMALL_REVISION / NO_THRESHOLD / NOT_COMPARABLE
     threshold: str | None
+    # Đổi chú thích nguồn (BLS: "P" sơ bộ → bỏ), vd. "P → -"; None khi không đổi / không có.
+    footnote_change: str | None = None
     policy_version: str = REVISION_POLICY_VERSION
 
 
@@ -87,11 +90,15 @@ def revisions(store, as_of: datetime, *, since: timedelta = timedelta(days=60),
                 flag, delta = classify(series, prev.payload.get("value"),
                                        cur.payload.get("value"))
                 th = LARGE_REVISION.get(series or "")
+                fa = list(prev.payload.get("footnote_codes") or ())
+                fb = list(cur.payload.get("footnote_codes") or ())
+                fchg = (None if fa == fb
+                        else f"{','.join(fa) or '-'} → {','.join(fb) or '-'}")
                 out.append(Revision(
                     source=src, logical_key=cur.logical_key, series=series,
                     revision=cur.revision, previous_value=prev.payload.get("value"),
                     value=cur.payload.get("value"),
                     delta=None if delta is None else format(delta, "f"),
                     known_at=cur.known_at, flag=flag,
-                    threshold=None if th is None else str(th)))
+                    threshold=None if th is None else str(th), footnote_change=fchg))
     return sorted(out, key=lambda x: (x.known_at, x.source, x.logical_key, x.revision))

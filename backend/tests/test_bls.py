@@ -381,6 +381,16 @@ def test_lich_shows_period_and_revision_for_each_value(env, capsys):
     assert line.count("CES0000000001[") == 3 and "CES0000000001=" not in line
     assert "số: RECEIVED CES0000000001[2026-09 rev 1]=159071" in line
     assert "nghìn người" in out and "'rev N' = lần sửa" in out
+    # Bảng "Sửa số kỳ trước" có cả BLS (06/12): tháng 9 + 10 sửa, tháng 11 mới không có
+    from gold_trading.ingestion import revisions as V
+    got = [(r.logical_key, r.revision, r.previous_value, r.value, r.delta, r.flag,
+            r.footnote_change) for r in V.revisions(store, now) if r.source == "bls_values"]
+    assert got == [
+        ("CES0000000001:2026-09", 1, "159128", "159071", "-57", "NO_THRESHOLD", "P → -"),
+        ("CES0000000001:2026-10", 1, "159293", "159209", "-84", "NO_THRESHOLD", None)]
+    assert ("CES0000000001:2026-09 rev 1: 159128 → 159071 (-57) NO_THRESHOLD  chú thích P → -"
+            in out)
+    assert "CES0000000001:2026-10 rev 1: 159293 → 159209 (-84) NO_THRESHOLD\n" in out
 
 
 def test_format_actuals_edge_cases():
@@ -393,3 +403,21 @@ def test_format_actuals_edge_cases():
     assert cli.format_actuals(odd) == "X[kỳ ? rev 2 P]=None, X[2026Q3]=1"
     assert cli.format_units(odd) == ["X: ? — đơn vị ?"]      # mỗi mã một dòng
     assert cli.format_actuals(()) == "" and cli.format_units(()) == []
+
+
+def test_revisions_footnote_only_change_shows_zero_delta(env):
+    """Chỉ bỏ "P" (số giữ nguyên) → vẫn là một lần sửa: độ lệch 0 + ghi rõ đổi chú thích."""
+    from gold_trading.ingestion import revisions as V
+    run(env)
+    store, _ = env
+    rel = utc(2026, 12, 4, 13, 30)
+
+    def drop_p(j):
+        d = series(j, "LNS14000000")["data"]
+        d[0]["footnotes"] = [{"code": "P", "text": "preliminary"}]
+    run(env, now=rel - timedelta(days=2), text=body(drop_p))   # thêm P
+    run(env, now=rel + timedelta(minutes=1))                      # bỏ P, số giữ 4.1
+    got = [r for r in V.revisions(store, rel + timedelta(minutes=2))
+           if r.logical_key == "LNS14000000:2026-10"]
+    assert [(r.revision, r.previous_value, r.value, r.delta, r.footnote_change)
+            for r in got] == [(1, "4.1", "4.1", "0.0", "- → P"), (2, "4.1", "4.1", "0.0", "P → -")]
