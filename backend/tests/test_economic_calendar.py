@@ -300,6 +300,11 @@ def test_actual_status_flow_and_window_extension(store):
     assert it.actual_status == "RECEIVED" and "ACTUAL_LATE" in it.notes
     assert it.window_end == utc(2026, 11, 19, 14, 0, 40)
     assert it.actuals == (("ICSA", "220000"),)
+    # Hiển thị: chỉ một giá trị, rev 0 → kỳ (tuần kết thúc), không có "rev"
+    from gold_trading.ingestion import cli
+    assert [(d.series, d.period, d.revision) for d in it.actual_details] == [
+        ("ICSA", "2026-11-14", 0)]
+    assert cli.format_actuals(it.actual_details) == "ICSA[2026-11-14]=220000"
     assert C.active_windows(store, utc(2026, 11, 19, 14, 1)) == []
 
 
