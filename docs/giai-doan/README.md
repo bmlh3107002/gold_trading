@@ -31,7 +31,7 @@ Mã **không bao giờ đổi hoặc dùng lại**; việc mới lấy số kế
 | GĐ | Tên | Khối mô hình | Đặc tả | Trạng thái |
 | --- | --- | --- | --- | --- |
 | 0 | Nền móng: contract, DB, Docker, CI, bảo mật, sao lưu | Database, Vận hành | 01, 12 | `[x]` (đóng 2026-11-06; OPS-06 hoãn) |
-| 1 | **Dữ liệu vào: đủ 4 nhóm nguồn** + lịch thị trường | Nguồn dữ liệu, Ingestion | 02 | `[~]` (code xong 2026-11-13; chờ kiểm / Gate — DEC-19) |
+| 1 | **Dữ liệu vào: đủ 4 nhóm nguồn** + lịch thị trường | Nguồn dữ liệu, Ingestion | 02 | `[x]` (đóng 2026-12-06; ING-29 hoãn) |
 | 2 | Event Orchestrator + Làn nhanh | Event Orchestrator, Làn nhanh | 03 | `[~]` (code xong; Gate sau NFP 04/12 — DEC-19) |
 | 3 | **6 analyst** (bản luật, chưa ML) | Market Intelligence | 04 | `[~]` (code xong 2026-11-15; Gate sau GĐ1 → GĐ2 — DEC-22) |
 | 4 | Snapshot → Quality Gate → Fusion → MarketView | Market Intelligence | 05 | `[~]` (code xong 2026-11-15; Gate sau GĐ1 → GĐ3 — DEC-23) |
