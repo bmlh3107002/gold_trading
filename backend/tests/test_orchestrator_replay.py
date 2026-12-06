@@ -217,3 +217,81 @@ def test_replay_since_bounds():
 def test_parse_since_utc():
     assert RP._parse_since("2026-12-05T03:00") == datetime(2026, 12, 5, 3, 0, tzinfo=UTC)
     assert RP._parse_since("2026-12-05T10:00+07:00") == datetime(2026, 12, 5, 3, 0, tzinfo=UTC)
+
+
+# ================================================== tiến độ ra stderr (04/12: lệnh chạy > 10 phút)
+
+def test_progress_printed_and_report_unchanged(stores):
+    market, rs, now = live_run_clean(stores, seed=6)
+    quiet = do_replay(stores, market, now)
+    lines: list[str] = []
+    loud = do_replay(stores, market, now, say=lines.append)
+    assert RP.report_text(loud) == RP.report_text(quiet) and loud.ok == quiet.ok
+    assert lines[0].startswith(f"Chạy lại {loud.start:%d/%m/%Y %H:%M} → "
+                               f"{loud.end:%d/%m/%Y %H:%M} UTC")
+    n = RP.scan_steps(loud.start, loud.end, RP.STEP)
+    assert f"{n} lần quét sự kiện" in lines[0]
+    ev = [x for x in lines if x.startswith("1. Sự kiện:")]
+    assert ev[-1].startswith(f"1. Sự kiện: {n}/{n} (100 %)") and "còn ~" not in ev[-1]
+    assert 1 <= len(ev) <= RP.PROGRESS_PARTS + 1
+    assert any(x.startswith("2. Làn nhanh: xong") for x in lines)
+    te = [x for x in lines if x.startswith("3. Phân tích kỹ thuật:")]
+    k = loud.technical_compared
+    assert k >= 1 and te[-1].startswith(f"3. Phân tích kỹ thuật: {k}/{k} (100 %)")
+    assert lines[-1].startswith("Xong sau")
+    # không phần báo cáo nào lọt sang tiến độ
+    assert not any("KẾT LUẬN" in x for x in lines)
+
+
+def test_scan_steps_matches_replay_loop():
+    t = START
+    for minutes, step in ((0, 5), (1, 5), (5, 5), (6, 5), (61, 15), (100, 1)):
+        n = RP.scan_steps(t, t + minutes * M, step * M)
+        lines: list[str] = []
+        RP.replay_events(candle_store=InMemoryCandleStore(), record_store=PointInTimeStore(),
+                         analyst_store=InMemoryAnalystOutputStore(), start=t,
+                         end=t + minutes * M, step=step * M, say=lines.append)
+        assert lines[-1].startswith(f"1. Sự kiện: {n}/{n} (100 %)"), (minutes, step, lines)
+
+
+def test_progress_throttle_and_eta():
+    clock = {"t": 0.0}
+    out: list[str] = []
+    pg = RP.Progress(out.append, "X", 1000, clock=lambda: clock["t"])
+    for i in range(1, 1001):
+        clock["t"] = i * 0.5
+        pg.update(i)
+    assert len(out) == RP.PROGRESS_PARTS                  # mỗi 50 bước, bước cuối trùng mốc
+    assert out[0] == "X: 50/1000 (5 %) — đã 0:25, còn ~7:55"
+    assert out[-1] == "X: 1000/1000 (100 %) — đã 8:20"
+    assert RP._mmss(3725) == "1:02:05"
+    silent = RP.Progress(None, "X", 3)
+    silent.update(3)                                     # không lỗi, không in
+
+
+def test_main_progress_on_stderr_report_on_stdout(tmp_path, monkeypatch, capsys):
+    repo = SqlRepository.from_url(f"sqlite:///{tmp_path / 'cli.db'}")
+    repo.create_all()
+    e = repo.engine
+    stores = (SqlCandleStore(e), SqlAnalystOutputStore(e),
+              load_calendars(SqlExternalRecordStore(e)), SqlOrchestratorStore(e), SqlBlockStore(e))
+    market, rs, now = live_run_clean(stores, seed=7)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'cli.db'}")
+    monkeypatch.setenv("GT_DATA_SOURCE", "SAMPLE")
+    monkeypatch.setattr(RP, "utcnow", lambda: now + RP.SETTLE)
+    code = RP.main([])
+    out, err = capsys.readouterr()
+    rep = do_replay(stores, market, now)
+    assert code == (0 if rep.ok else 1) == 0
+    assert out == RP.report_text(rep) + "\n"            # stdout: đúng báo cáo, không thêm gì
+    assert err.startswith("Chạy lại ") and "1. Sự kiện:" in err and "Xong sau" in err
+
+
+def test_main_empty_log_still_exit_2(tmp_path, monkeypatch, capsys):
+    url = f"sqlite:///{tmp_path / 'empty.db'}"
+    SqlRepository.from_url(url).create_all()
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.delenv("GT_DATA_SOURCE", raising=False)
+    assert RP.main([]) == 2
+    out, err = capsys.readouterr()
+    assert out == "Nhật ký sự kiện trống — bộ điều phối chưa chạy lần nào.\n" and err == ""

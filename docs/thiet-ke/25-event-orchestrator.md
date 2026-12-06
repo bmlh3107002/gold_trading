@@ -100,7 +100,9 @@
 
 ## 9. Chạy lại nhật ký (replay) — Gate GĐ2 (2026-11-14)
 
-Lệnh (trong container backend, **chỉ đọc**, không ghi DB — chạy được khi backend đang chạy): `python -m gold_trading.orchestrator.replay` (`orchestrator/replay.py`). Thoát 0 = ĐẠT, 1 = KHÔNG ĐẠT. **`--since <UTC>`** (DEC-31): chỉ so sự kiện biết sau mốc, job làn nhanh / lệnh cấm tạo sau mốc, kết quả kỹ thuật tính sau mốc; lần quét đầu tại mốc vẫn nhìn lùi 2 ngày như lần đầu chạy thật. Dùng để so từ lúc dựng một bản đổi khóa sự kiện (nhật ký trước đó dùng khóa cũ).
+Lệnh (trong container backend, **chỉ đọc**, không ghi DB — chạy được khi backend đang chạy): `python -m gold_trading.orchestrator.replay` (`orchestrator/replay.py`). Thoát 0 = ĐẠT, 1 = KHÔNG ĐẠT. **`--since <UTC>`** (DEC-31): chỉ so sự kiện biết sau mốc, job làn nhanh / lệnh cấm tạo sau mốc, kết quả kỹ thuật tính sau mốc; lần quét đầu tại mốc vẫn nhìn lùi 2 ngày như lần đầu chạy thật. Dùng để so từ lúc dựng một bản đổi khóa sự kiện (nhật ký trước đó dùng khóa cũ). `--since` cũng là cách rút ngắn lệnh khi cần; nó **không** làm lệch phần Sự kiện vì lần quét đầu tại mốc nhìn lùi y như lần đầu chạy thật và chỉ so sự kiện *biết sau* mốc (có test bắt sửa lén sau mốc). Không dùng `--since` chỉ để chạy nhanh khi cần so toàn bộ.
+
+**Tiến độ (2026-12-06):** lệnh trên dữ liệu ~3 tuần chạy > 10 phút mà không in gì (04/12 người dùng tưởng treo) → in tiến độ ra **stderr**: dòng đầu là khoảng quét `start → end` UTC + số lần quét; "1. Sự kiện: x/N (y %) — tới <mốc> — đã m:ss, còn ~m:ss" (~mỗi 5 %, ước còn lại = tuyến tính theo tốc độ đã chạy); "2. Làn nhanh: đang chạy… / xong"; "3. Phân tích kỹ thuật: x/N"; "Xong sau …". Báo cáo cuối (stdout) và mã thoát (0 / 1 / 2) **không đổi**; tiến độ không chạm vào logic so (chỉ đếm). Hàm `run(say=None)` = im lặng như cũ.
 
 | Phần | Cách so |
 | --- | --- |
