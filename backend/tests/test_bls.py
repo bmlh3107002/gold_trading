@@ -341,3 +341,55 @@ def test_cli_dry_run(capsys):
     assert "CES0000000001    2026-10: 159293 (sơ bộ)" in out
     assert "BLS.gov cannot vouch" in out and KEY not in out
     assert cli._bls(True, env={}, client_factory=client, now=T) == 1   # thiếu khóa
+
+
+# ------------------------------------------------------------------ hiển thị số (cli lich, 04/12)
+
+def test_lich_shows_period_and_revision_for_each_value(env, capsys):
+    """NFP: cùng mã chuỗi có 3 kỳ (tháng mới + 2 tháng sửa) → in kèm kỳ, 'rev N', 'P'; đơn vị
+    CES0000000001 là MỨC (nghìn người), không phải mức tăng. Dữ liệu quyết định không đổi."""
+    run(env)
+    store, log = env
+    rel = utc(2026, 12, 4, 13, 30)
+
+    def nfp(j):
+        d = series(j, "CES0000000001")["data"]
+        d[0]["value"] = "159209"                          # tháng 10 sửa, vẫn sơ bộ
+        d[1].update(value="159071", footnotes=[{}])       # tháng 9 sửa lần 2, hết sơ bộ
+        d.insert(0, {"year": "2026", "period": "M11", "value": "159215",
+                     "footnotes": [{"code": "P", "text": "preliminary"}]})
+    chk, _ = run(env, now=rel + timedelta(seconds=60), text=body(nfp))
+    assert chk.inserted == 3
+    now = rel + timedelta(minutes=2)
+    it = next(i for i in C.economic_calendar(store, now, start=rel - timedelta(hours=1))
+              if i.logical_key == "EMPSIT:2026-11")
+    # Dữ liệu cho quyết định / analyst giữ nguyên dạng cũ
+    assert set(it.actuals) == {("CES0000000001", "159071"), ("CES0000000001", "159209"),
+                               ("CES0000000001", "159215")}
+    assert [(d.period, d.revision, d.value, d.preliminary) for d in it.actual_details] == [
+        ("2026-09", 1, "159071", False), ("2026-10", 1, "159209", True),
+        ("2026-11", 0, "159215", True)]
+    assert cli.format_actuals(it.actual_details) == (
+        "CES0000000001[2026-09 rev 1]=159071, CES0000000001[2026-10 rev 1 P]=159209, "
+        "CES0000000001[2026-11 P]=159215")
+    assert cli.format_units(it.actual_details) == [
+        "CES0000000001: Việc làm phi nông nghiệp (NFP), đã điều chỉnh mùa vụ — MỨC, nghìn "
+        "người — không phải mức tăng báo chí đưa (mức tăng tháng = kỳ này − kỳ trước)"]
+    assert cli._lich(3, store=store, now=now) == 0
+    out = capsys.readouterr().out
+    line = next(x for x in out.splitlines() if "EMPSIT:2026-11" in x)
+    assert line.count("CES0000000001[") == 3 and "CES0000000001=" not in line
+    assert "số: RECEIVED CES0000000001[2026-09 rev 1]=159071" in line
+    assert "nghìn người" in out and "'rev N' = lần sửa" in out
+
+
+def test_format_actuals_edge_cases():
+    """Một giá trị; thiếu kỳ / giá trị / đơn vị → ghi rõ, không đoán; mã đơn vị lạ in nguyên."""
+    D = C.ActualDetail
+    one = (D("LNS14000000", "2026-11", 0, "4.0", "PERCENT", "Tỷ lệ thất nghiệp", False),)
+    assert cli.format_actuals(one) == "LNS14000000[2026-11]=4.0"
+    assert cli.format_units(one) == ["LNS14000000: Tỷ lệ thất nghiệp — %"]
+    odd = (D("X", None, 2, None, None, None, True), D("X", "2026Q3", 0, "1", "ABC", "x", False))
+    assert cli.format_actuals(odd) == "X[kỳ ? rev 2 P]=None, X[2026Q3]=1"
+    assert cli.format_units(odd) == ["X: ? — đơn vị ?"]      # mỗi mã một dòng
+    assert cli.format_actuals(()) == "" and cli.format_units(()) == []

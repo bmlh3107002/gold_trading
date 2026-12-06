@@ -50,6 +50,19 @@ def _require_utc(v: datetime) -> datetime:
 
 
 @dataclass(frozen=True)
+class ActualDetail:
+    """Một số actual kèm kỳ + lần sửa — **chỉ để hiển thị** (``cli lich``); quyết định không
+    dùng. ``revision`` = lần sửa trong hệ thống (0 = số đầu tiên hệ thống biết cho kỳ đó)."""
+    series: str | None
+    period: str | None        # BLS / BEA: ``YYYY-MM`` / ``YYYYQn``; DOL: tuần kết thúc
+    revision: int
+    value: str | None
+    unit: str | None
+    label: str | None
+    preliminary: bool
+
+
+@dataclass(frozen=True)
 class CalendarItem:
     source: str
     logical_key: str
@@ -78,6 +91,7 @@ class CalendarItem:
     actual_status: str = "NOT_APPLICABLE"
     actual_received_at: datetime | None = None
     actuals: tuple[tuple[str, str | None], ...] = ()   # (series, giá trị chuỗi) đã nhận
+    actual_details: tuple[ActualDetail, ...] = ()        # cùng các số, kèm kỳ / rev (hiển thị)
 
     def window_contains(self, t: datetime) -> bool:
         return (self.window_start is not None and self.window_start <= t < self.window_end)
@@ -146,6 +160,14 @@ def _matches(item: CalendarItem, v) -> bool:
     return v.payload.get("release_ref") == item.match_ref
 
 
+def _detail(v) -> ActualDetail:
+    p = v.payload
+    return ActualDetail(
+        series=p.get("series"), period=p.get("period") or p.get("week_ending"),
+        revision=v.revision, value=p.get("value"), unit=p.get("unit"), label=p.get("label"),
+        preliminary="PRELIMINARY" in (p.get("flags") or ()))
+
+
 def _with_actual(it: CalendarItem, values: list, as_of: datetime,
                  values_healthy: bool | None) -> CalendarItem:
     """Gắn trạng thái số actual + kéo dài cửa sổ khi chưa biết số (1C-C05)."""
@@ -160,6 +182,8 @@ def _with_actual(it: CalendarItem, values: list, as_of: datetime,
         received = min(v.known_at for v in got)       # lúc hệ thống biết số
         published = min(v.available_at or v.known_at for v in got)  # lúc nguồn phát hành
         actuals = tuple(sorted((v.payload.get("series"), v.payload.get("value")) for v in got))
+        details = tuple(sorted((_detail(v) for v in got),
+                               key=lambda d: (d.series or "", d.period or "", d.revision)))
         if it.all_day and published < it.window_start:
             # Tuần lễ DOL: số đã phát hành ngày trước trong tuần → ngày này không có công bố.
             # Biết điều đó trước khi ngày bắt đầu → bỏ cửa sổ; biết giữa ngày → chặn tới lúc biết.
@@ -173,8 +197,8 @@ def _with_actual(it: CalendarItem, values: list, as_of: datetime,
             # Đã chặn tới lúc biết số (chưa biết = chặn), nhưng không quá hết ngày New York.
             w_end = max(w_end, min(received, day_end))
         return replace(it, actual_status="RECEIVED", actual_received_at=received,
-                       actuals=actuals, window_start=w_start, window_end=w_end,
-                       notes=tuple(notes))
+                       actuals=actuals, actual_details=details, window_start=w_start,
+                       window_end=w_end, notes=tuple(notes))
     if as_of < due:
         return replace(it, actual_status="NOT_DUE")
     if values_healthy is False:

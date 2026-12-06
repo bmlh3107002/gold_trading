@@ -3,12 +3,12 @@
 > File này **ngắn** và được nạp tự động mỗi lượt (qua `CLAUDE.md`). Chỉ giữ trạng thái hiện tại. Chi tiết nằm theo giai đoạn ở `docs/giai-doan/` — mỗi phiên chỉ mở **file của giai đoạn đang làm**.
 > Đặc tả gốc: `docs/huong-dan-chuc-nang/` (01–12). Sơ đồ: `docs/mo-hinh/`. Ghi chú kỹ thuật (bảng thành phần, quy ước code): `docs/ghi-chu-ky-thuat.md` — chỉ đọc mục liên quan.
 
-**Cập nhật lần cuối:** 2026-12-04 · **Nhánh làm việc:** `develop`
+**Cập nhật lần cuối:** 2026-12-06 · **Nhánh làm việc:** `develop`
 
 ## Trạng thái hiện tại
 
 - **Đang làm: kiểm trên máy để đóng Gate GĐ1 → GĐ2** theo [`lich-kiem-tren-may.md`](docs/ke-hoach/lich-kiem-tren-may.md) (+ file nhắc `.ics`). 16/11: dựng lại, replay ĐẠT, `h15-bu` + `cot-bu` đạt. **17/11: 6a ĐẠT** (backend tắt ~8,9 giờ, nạp bù đủ, DB không hở ngoài giờ nghỉ) + **COT chốt 10/11 khớp cftc.gov**; **đếm ≥ 5 ngày chạy liên tục từ 17/11 08:02** (DEC-21). Đạt: `kiem-mv` 18/11, DOL 19/11, dung lượng + `nguong` 21/11. 21/11 Smart App Control chặn Gateway → đã tắt. Gate sớm nhất sau NFP 04/12.
-- **GĐ1:** code xong; mục 8 (6a) + 17 (COT) đạt 17/11; còn kiểm trên máy (DOL 19/11, dung lượng 20/11, Lễ Tạ ơn, NFP 04/12) + kiểm sao lưu tự động. 17/11 người dùng chốt: bán lẻ = lịch Census chép tay (**code xong**, `census_retail_schedule`), ETF = bỏ hẳn. **04/12:** NFP `RECEIVED`, thất nghiệp 4,0 % khớp BLS bảng A — **chờ bảng B** rồi người dùng xác nhận đóng Gate GĐ1; mất điện ~8 giờ 03/12 (DOL 03/12 vẫn có số).
+- **GĐ1:** code xong; mục 8 (6a) + 17 (COT) đạt 17/11; còn kiểm trên máy (DOL 19/11, dung lượng 20/11, Lễ Tạ ơn, NFP 04/12) + kiểm sao lưu tự động. 17/11 người dùng chốt: bán lẻ = lịch Census chép tay (**code xong**, `census_retail_schedule`), ETF = bỏ hẳn. **04/12:** NFP `RECEIVED`, thất nghiệp 4,0 % khớp BLS bảng A — **chờ bảng B** rồi người dùng xác nhận đóng Gate GĐ1; mất điện ~8 giờ 03/12 (DOL 03/12 vẫn có số). **06/12:** `cli lich` in kỳ + `rev N` / `P` + đơn vị cho từng số (chỉ hiển thị) → dễ đối chiếu bảng B.
 - **GĐ2:** code xong (DEC-19). **04/12 NFP:** độ trễ ~6 giây (đạt), băng đỏ 20:15 → 20:45 (đạt); **replay KHÔNG ĐẠT** — lỗi thật khóa `OUTPUT_EXPIRED` cắt 64 ký tự (macro hết hạn sau lần đầu bị bỏ; không lọt dữ liệu quá hạn vì Risk kiểm hạn) → **DEC-31** sửa ở `develop` 04/12 + `replay --since`; Gate GĐ2: sau lần dựng chung, vài ngày giao dịch → `replay --since <giờ dựng>` ĐẠT.
 - **GĐ3 / GĐ4:** code xong (DEC-22, DEC-23); `nguong` ~20/11, `kiem-mv` 18/11 + 24/11; đóng sau GĐ1 → GĐ2 (→ GĐ3 → GĐ4).
 - **Đánh giá độc lập GĐ0–GĐ4** ([file](docs/danh-gia/danh-gia-GD0-GD4.md)), Pha 2: KN-01/02/04 vào GĐ5; KN-16 hoãn. **17/11: gộp hết vào `develop`** (người dùng chọn): nhánh chờ (KN-03 0021, KN-05 0023, KN-13/14/15, KN-20 0022, KN-21, KN-26) + GĐ5. **Máy người dùng CHƯA dựng lại** — không dựng tới khi Gate GĐ1 + GĐ2 đóng (giữ đợt đếm 5 ngày); sau đó một lần dựng cho tất cả (lịch kiểm).
@@ -54,4 +54,4 @@ cd frontend && npm install && npm run check && npm run build
 
 Cả hệ thống bằng Docker: `ops/scripts/ci_stack.sh` (chạy trong CI).
 
-Kết quả lần cuối: **`develop` (04/12, DEC-31) backend 2871 passed (3 skipped)**; `develop` (15/11) backend 2261 passed, frontend 123; nhánh chờ (16/11) backend 2330 passed (2 skipped), frontend 140; **nhánh GĐ5 (17/11, bước 10) backend 2826 passed (3 skipped), frontend 150**; ruff sạch, build đạt; mt5_gateway 206 passed (0.10.3).
+Kết quả lần cuối: **`develop` (06/12, `cli lich` hiển thị kỳ / rev) backend 2874 passed (3 skipped)**; `develop` (04/12, DEC-31) 2871; `develop` (15/11) backend 2261 passed, frontend 123; nhánh chờ (16/11) backend 2330 passed (2 skipped), frontend 140; **nhánh GĐ5 (17/11, bước 10) backend 2826 passed (3 skipped), frontend 150**; ruff sạch, build đạt; mt5_gateway 206 passed (0.10.3).

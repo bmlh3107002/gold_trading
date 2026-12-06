@@ -985,6 +985,44 @@ def _usd(server: str | None, env=None, repo=None, store=None, now=None) -> int:
     return rc
 
 
+# Đơn vị → lời giải thích cho người đọc (chỉ hiển thị). Mã lạ → in nguyên mã.
+_UNIT_TEXT = {
+    "THOUSANDS_OF_PERSONS": "MỨC, nghìn người — không phải mức tăng báo chí đưa "
+                            "(mức tăng tháng = kỳ này − kỳ trước)",
+    "PERCENT": "%",
+    "USD_PER_HOUR": "USD/giờ",
+    "INDEX_1982_84": "chỉ số, 1982–84 = 100",
+    "INDEX_2009_11": "chỉ số, 11/2009 = 100",
+    "PERSONS": "người",
+}
+
+
+def format_actuals(details) -> str:
+    """``series[kỳ]=giá trị``; ``rev N`` khi là lần sửa thứ N hệ thống ghi nhận, ``P`` khi sơ bộ.
+    Chỉ hiển thị — không đổi dữ liệu hay quyết định."""
+    out = []
+    for d in details:
+        tags = [d.period or "kỳ ?"]
+        if d.revision > 0:
+            tags.append(f"rev {d.revision}")
+        if d.preliminary:
+            tags.append("P")
+        out.append(f"{d.series}[{' '.join(tags)}]={d.value}")
+    return ", ".join(out)
+
+
+def format_units(details) -> list[str]:
+    """Mỗi mã chuỗi một dòng: tên + đơn vị / ý nghĩa (theo thứ tự xuất hiện, không lặp)."""
+    lines, seen = [], set()
+    for d in details:
+        if d.series in seen:
+            continue
+        seen.add(d.series)
+        unit = _UNIT_TEXT.get(d.unit, d.unit) if d.unit else "đơn vị ?"
+        lines.append(f"{d.series}: {d.label or '?'} — {unit}")
+    return lines
+
+
 def _lich(days: int, env=None, store=None, now=None, check_log=None) -> int:
 
     from gold_trading.ingestion.economic_calendar import ET, economic_calendar, health_map
@@ -1025,11 +1063,15 @@ def _lich(days: int, env=None, store=None, now=None, check_log=None) -> int:
         act = ""
         if i.actual_status != "NOT_APPLICABLE":
             act = f"  số: {i.actual_status}"
-            if i.actuals:
-                act += " " + ", ".join(f"{k}={v}" for k, v in i.actuals)
+            if i.actual_details:
+                act += " " + format_actuals(i.actual_details)
         print(f"  {when:<34} {i.importance:<6} {i.event:<22} {i.logical_key}"
               f"{act}{'  ' + extra if extra else ''}")
+        for line in format_units(i.actual_details):
+            print(f"      {line}")
     print("Dự báo (forecast): không đủ dữ liệu — chỉ dùng nguồn chính thức (DEC-01).")
+    print("Số actual: mã[kỳ]=giá trị; 'rev N' = lần sửa thứ N hệ thống ghi nhận cho kỳ đó,"
+          " 'P' = sơ bộ.")
     revs = revisions(store, now)
     if revs:
         print("Sửa số kỳ trước (60 ngày qua):")
