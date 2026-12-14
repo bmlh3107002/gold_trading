@@ -40,10 +40,10 @@
 ### Bước 6 — Gate GĐ2
 - [x] Replay nhật ký sự kiện từ dữ liệu GĐ1 → kết quả giống hệt; không nhân đôi output (2026-11-14: công cụ `python -m gold_trading.orchestrator.replay` — chỉ đọc; 7 test + soát Postgres ĐẠT; **còn: chạy trên dữ liệu thật máy người dùng** — mục 3 phần kiểm trên máy; **16/11 trên máy người dùng: KẾT LUẬN ĐẠT** — 31.788 sự kiện khớp, làn nhanh 293 job + 3 lệnh cấm khớp, 0 job chạy hai lần; mục 3 Technical "0 kết quả tính lại" vì 31 kết quả đều phiên bản cũ (trước khi dựng lại) → **chưa so thật**, phải chạy lại sau NFP 04/12; **04/12 sau NFP: KHÔNG ĐẠT** — 3 sự kiện `OUTPUT_EXPIRED` trùng khóa do cắt 64 ký tự, lỗi thật → **DEC-31**: sửa + `replay --since`; chạy lại sau lần dựng chung, so từ giờ dựng xong; **06/12:** replay in tiến độ ra stderr — vào máy cùng lần dựng chung; **14/12 `--since 2026-12-06T14:52`: KHÔNG ĐẠT, lệch 2 / 7.776** — replay nhìn trước kết quả chưa tính (tính lại lúc mở phiên 08/12 23:00 khi đã hết hạn) → sửa `expired_unreplaced` (`computed_at <= hi`), chạy thật không đổi; **14/12 sau dựng lại backend: KẾT LUẬN ĐẠT** — 7.797 sự kiện khớp, 12 job + 3 lệnh cấm, 526 Technical, 0 nhân đôi)
 - [x] Đo độ trễ làn nhanh trên một lần công bố CPI / NFP thật (NFP 04/12 hoặc CPI 10/12) — trong ngân sách (**04/12 NFP: 5.975 ms ≈ 6 giây < 10 giây**; băng đỏ 20:15 → ~20:45)
-- [ ] Kiểm trên máy người dùng + người dùng xác nhận
+- [x] Kiểm trên máy người dùng + người dùng xác nhận (**14/12: người dùng xác nhận đóng Gate GĐ2**)
 
-## Gate GĐ2 (đủ hết mới đóng; người dùng xác nhận)
-- [ ] Mọi việc ORC / FAST / DSH-08 xong, mọi case 2-C01..C09 có test
+## Gate GĐ2 (đủ hết mới đóng; người dùng xác nhận) — **ĐÓNG 14/12/2026**
+- [x] Mọi việc ORC / FAST / DSH-08 xong, mọi case 2-C01..C09 có test (ORC-02 / ORC-07 / 2-C04 / 2-C06 phần còn lại làm ở GĐ4 bước 3 + 5b, 15/11)
 - [x] Replay event log từ GĐ1 cho kết quả giống hệt; không nhân đôi output (14/12 `--since 2026-12-06T14:52`: ĐẠT)
 - [x] Độ trễ làn nhanh trên một lần công bố CPI / NFP đã ghi nằm trong ngân sách (NFP 04/12: ~6 giây)
 - [x] **Gate GĐ1 đã đóng** (06/12) (DEC-19: GĐ2 làm song song, không đóng GĐ2 trước GĐ1)
