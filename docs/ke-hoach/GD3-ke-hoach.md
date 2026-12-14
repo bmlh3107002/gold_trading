@@ -43,11 +43,11 @@
 - [x] 7c — TEC-05 báo cáo ngưỡng R3/R5 trên dữ liệu thật (2026-11-15: lệnh `cli nguong` xong; **21/11 chạy trên máy: 0 lần vượt R3 / R5 trong 5 ngày → giữ ngưỡng** — mục kiểm trên máy 5)
 - Ghi chú gốc: TEC-05 theo dõi R3/R5 trên dữ liệu thật; TEC-07 `volForecast` bằng luật (ghi rõ không phải mô hình); TEC-09 đa khung H1/H4/D1; TEC-06 mẫu hình (chỉ sau khi đủ nến xác nhận)
 
-### Bước 8 — Gate GĐ3
+### Bước 8 — Gate GĐ3 — **ĐÓNG 14/12/2026**
 - [x] 6 analyst có thiết kế + test case + thẻ giao diện; mọi case 3-C01..C10 có test (2026-11-15: bảng case ghi theo từng analyst + tên test; vá Macro 3-C04, News 3-C08)
 - [x] Chạy song song trên dữ liệu thật ≥ 5 ngày giao dịch; mỗi output truy được về input (14/12: 6 analyst có kết quả mỗi ngày 07–11/12; 5 analyst 0 thiếu `input_digest`, Technical có `input_hash` + replay tính lại 526 khớp)
 - [x] **Gate GĐ1 và GĐ2 đã đóng** (DEC-22) (GĐ1 06/12, GĐ2 14/12)
-- [ ] Người dùng xác nhận
+- [x] Người dùng xác nhận (**14/12: đóng Gate GĐ3**)
 
 ## Kiểm trên máy người dùng (điền khi tới)
 
