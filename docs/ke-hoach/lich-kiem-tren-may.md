@@ -42,7 +42,7 @@
 
 ## Tuần 14–18/12 (Gate GĐ4)
 
-- [ ] **Trước 20:30 thứ Năm 17/12 (tốt nhất thứ Ba 15/12 hoặc sáng thứ Tư 16/12, ngoài khung tin) — dựng lại `backend` cho bản sửa đọc DOL:** `docker compose build --no-cache backend` → `docker compose up -d backend` → chờ ~10 phút → `docker compose exec backend python -m gold_trading.ingestion.cli lich --days 3` → mong đợi `dol_claims khỏe`. Sau 20:35 thứ Năm 17/12: chạy lại lệnh đó → `CLAIMS:2026-12-17 … RECEIVED ICSA=…`.
+- [x] (14/12 ~23:15 VN xong: `cli dol` ICSA 193.000 khớp bản tin 10/12; `dol_claims khỏe`) **Trước 20:30 thứ Năm 17/12 — dựng lại `backend` cho bản sửa đọc DOL:** `docker compose build --no-cache backend` → `docker compose up -d backend` → chờ ~10 phút → `docker compose exec backend python -m gold_trading.ingestion.cli lich --days 3` → mong đợi `dol_claims khỏe`. Sau 20:35 thứ Năm 17/12: chạy lại lệnh đó → `CLAIMS:2026-12-17 … RECEIVED ICSA=…`.
 - [ ] **Thứ Tư 16/12, 20:20–20:45 — doanh số bán lẻ Census (20:30):** trang Tổng quan, thẻ "Nhận định thị trường" có cờ "Đang trong cửa sổ công bố" cùng băng đỏ → chụp màn hình. Sau 20:35 (không bắt buộc): `docker compose exec backend python -m gold_trading.ingestion.cli lich --days 3` → gửi nội dung.
 - [ ] **Bất kỳ lúc thị trường mở:** chụp thẻ "Nhận định thị trường" (MKV-03).
 - [ ] **Sau 23:00 thứ Năm 17/12 hoặc sáng thứ Sáu 18/12 (chỉ đọc):** `docker compose exec backend python -m gold_trading.ingestion.cli kiem-mv --hours 72 --den 2026-12-17T16:00` → gửi toàn bộ nội dung (kiểm bản sửa `fusion-job-2`, dựng 14/12 ~22:47 VN).
