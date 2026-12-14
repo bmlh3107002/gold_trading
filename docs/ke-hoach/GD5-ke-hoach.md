@@ -189,6 +189,7 @@ Chờ 2 phút. Trước khi làm tiếp, ghi lại trong MT5 (cả hai cửa s�
 2. **Phí giao dịch**: xem phí hoa hồng khứ hồi / 1 lot trên trang của sàn (tài khoản MetaQuotes-Demo thường không thu phí → nhập **0** — phải tự nhập 0, hệ thống không tự hiểu). Ghi lý do, bấm Lưu. Mong đợi: "Hiện tại: … USD / lot".
 3. **Sổ paper** → **Bắt đầu sổ paper** (Gateway phải đang chạy). Vốn đầu = equity MT5 lúc bấm, không gõ tay. Nếu báo "Chưa bắt đầu được" → kiểm Gateway (`Get-Process python`) rồi bấm lại sau 1 phút.
 4. Thẻ "Sẵn sàng": cả 3 việc **"Đã xong"**. Chụp màn hình.
+5. **(14/12, người dùng chọn) Vốn giả định 2.000 $:** người dùng chỉ có ~100 $ tiền thật — với lệnh nhỏ nhất 0,01 lot (1 oz, giá đi 1 $ = 1 $) và cắt lỗ vài $, 100 $ không thể giữ rủi ro 0,25 % / lệnh (Risk từ chối mọi lệnh vì lot < min — đúng, không làm tròn lên); DEC-09 giữ nguyên. Cách làm **không đổi code**: sau khi "Bắt đầu sổ paper" (vốn đầu = equity MT5 demo), ghi một lần **Rút** (CASH_OUT, H10) = equity paper − 2.000 $, lý do "Vốn giả định 2.000 $ (người dùng chọn 14/12)" → equity paper 2.000 $; Risk tính lot theo min(equity MT5, equity paper) = 2.000 $. Rút tách khỏi lãi lỗ, đỉnh drawdown điều chỉnh theo tỉ lệ (H10). Cần equity MT5 demo ≥ 2.000 $. Chỉ là PAPER để đánh giá chiến lược; chạy tiền thật với ~100 $ cần quyết riêng (tài khoản cent / nạp thêm) ở GĐ9.
 
 **Bước D — báo cáo khả thi (chỉ đọc)**
 
