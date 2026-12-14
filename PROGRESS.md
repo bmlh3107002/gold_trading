@@ -7,7 +7,7 @@
 
 ## Trạng thái hiện tại
 
-- **Đang làm: Gate GĐ4** (GĐ1 đóng 06/12, **GĐ2 + GĐ3 đóng 14/12**, người dùng xác nhận). 14/12: sửa replay nhìn trước (dựng lại `backend`, chạy thật không đổi) → replay ĐẠT; 6 analyst chạy 07–11/12, truy được đầu vào; ngưỡng R3/R5 giữ nguyên. Chưa nhận `docker compose ps` / `Get-Process python` sau chuyến công tác.
+- **Đang làm: Gate GĐ4** (GĐ1 đóng 06/12, **GĐ2 + GĐ3 đóng 14/12**, người dùng xác nhận). 14/12: sửa replay nhìn trước (dựng lại `backend`, chạy thật không đổi) → replay ĐẠT; 6 analyst chạy 07–11/12, truy được đầu vào; ngưỡng R3/R5 giữ nguyên. Chưa nhận `docker compose ps` / `Get-Process python` sau chuyến công tác. **Gate GĐ4 14/12:** `kiem-mv` khớp 100 %, phủ 96,9 %, nhưng 12 khoảng hụt 9–12 phút = lỗi thật (job vô hiệu tự tính MarketView giữa nhịp, bản cũ thắng hòa) → sửa `fusion-job-2` → dựng lại `backend`, kiểm lại sau vài ngày. **Paper vốn giả định 2.000 $** (rút phần dư, GĐ5 bước C).
 - **GĐ1: ĐÓNG 06/12** (ING-29 hoãn). NFP 04/12 khớp BLS bảng A + B. Chuyển tiếp: giờ broker đêm Giáng sinh 24/12, ổ đĩa 81 %, trang Nguồn dữ liệu nên liếc lại (không gửi ảnh khi đóng). `cli lich` in kỳ / rev / đơn vị + bảng sửa số có BLS (06/12, chỉ hiển thị).
 - **GĐ2: ĐÓNG 14/12** — replay `--since 2026-12-06T14:52` ĐẠT (7.797 sự kiện); ORC-02/07, 2-C04/06 xong qua GĐ4 bước 3 + 5b. Lịch sử: code xong (DEC-19). **04/12 NFP:** độ trễ ~6 giây (đạt), băng đỏ 20:15 → 20:45 (đạt); **replay KHÔNG ĐẠT** — lỗi thật khóa `OUTPUT_EXPIRED` cắt 64 ký tự (macro hết hạn sau lần đầu bị bỏ; không lọt dữ liệu quá hạn vì Risk kiểm hạn) → **DEC-31** sửa ở `develop` 04/12 + `replay --since`; Gate GĐ2: sau lần dựng chung, vài ngày giao dịch → `replay --since <giờ dựng>` ĐẠT. 06/12: replay in tiến độ (stderr), lên máy cùng lần dựng chung.
 - **GĐ3: ĐÓNG 14/12** (trọng số regime → GĐ6). **GĐ4:** code xong (DEC-23); GĐ3 trước đó code xong (DEC-22); `nguong` ~20/11, `kiem-mv` 18/11 + 24/11; đóng sau GĐ1 → GĐ2 (→ GĐ3 → GĐ4).
@@ -54,4 +54,4 @@ cd frontend && npm install && npm run check && npm run build
 
 Cả hệ thống bằng Docker: `ops/scripts/ci_stack.sh` (chạy trong CI).
 
-Kết quả lần cuối: **`develop` (14/12, replay không nhìn trước) backend 2905 passed (3 skipped)**; `develop` (06/12) 2901; `develop` (04/12, DEC-31) 2871; `develop` (15/11) backend 2261 passed, frontend 123; nhánh chờ (16/11) backend 2330 passed (2 skipped), frontend 140; **nhánh GĐ5 (17/11, bước 10) backend 2826 passed (3 skipped), frontend 150**; ruff sạch, build đạt; mt5_gateway 206 passed (0.10.3).
+Kết quả lần cuối: **`develop` (14/12, fusion-job-2) backend 2911 passed (3 skipped)**; `develop` (06/12) 2901; `develop` (04/12, DEC-31) 2871; `develop` (15/11) backend 2261 passed, frontend 123; nhánh chờ (16/11) backend 2330 passed (2 skipped), frontend 140; **nhánh GĐ5 (17/11, bước 10) backend 2826 passed (3 skipped), frontend 150**; ruff sạch, build đạt; mt5_gateway 206 passed (0.10.3).

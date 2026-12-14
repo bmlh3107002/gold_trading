@@ -206,7 +206,8 @@ def test_invalidate_handler_global_runs_all_feeds(tmp_path, t0):
     h = invalidate_handler(e.runner)
     # Analyst toàn cục (Lịch) hết hạn → MỌI nguồn giá được tính lại (lỗi đã sửa: "" ≠ "fa")
     out_ref = h.run(_expired("event", "", mv.expires_at), mv.expires_at)
-    assert out_ref == "fa=fusion:rejected;fb=fusion:rejected"
+    assert out_ref == "deferred:fa,fb"
+    assert e.runner.tick(mv.expires_at) == {FA: "fusion:rejected", FB: "fusion:rejected"}
 
 
 def test_invalidate_handler_price_scope_only_that_feed(tmp_path, t0):
@@ -214,7 +215,9 @@ def test_invalidate_handler_price_scope_only_that_feed(tmp_path, t0):
     e.put_all(t0 - minutes(1), feed=FA)
     e.put_all(t0 - minutes(1), feed=FB)
     h = invalidate_handler(e.runner)
-    assert h.run(_expired("technical", FB, t0), t0) == "fb=fusion:stored"
+    e.runner.tick(t0)
+    assert h.run(_expired("technical", FB, t0), t0) == "deferred:fb"
+    assert e.runner._last.get(FA) is not None and FB not in e.runner._last   # chỉ nguồn fb
     assert h.run(_expired("technical", "fz", t0), t0) == "skipped:feed_inactive"
 
 
@@ -225,3 +228,94 @@ def test_invalidate_handler_rejects_other_events(tmp_path, t0):
     ev = Event(EventType.CANDLE_CLOSED, "MT5:fa:XAUUSD:M15", "v", occurred_at=t0, known_at=t0)
     with pytest.raises(ValueError):
         h.run(ev, t0)
+
+
+def test_invalidate_in_same_tick_does_not_publish_stale_view(env, t0):
+    """Tình huống thật 14/12/2026 04:00 UTC (kiem-mv: 12 khoảng thiếu 9–12 phút / tuần).
+
+    Cùng một nhịp: kết quả Lịch (toàn cục) hết hạn đúng lúc nến M15 đóng. Bộ điều phối chạy job
+    theo thứ tự chữ cái → ``EVENT_CALENDAR`` → ``INVALIDATE_MARKETVIEW`` → ``MACRO`` / ``REGIME`` /
+    ``TECHNICAL`` → việc mỗi nhịp (Fusion). Trước đây job vô hiệu **tự tính MarketView** bằng
+    Technical / Regime cũ (hết hạn sau 2 phút), Fusion cuối nhịp tính bản mới — hai MarketView cùng
+    ``as_of`` / ``computed_at``, ``latest`` phân định hòa bằng mã băm → có lúc bản cũ thắng → hết
+    hạn sau 2 phút, không có MarketView tới khi có việc khác kích hoạt. Phải: mỗi nhịp đúng một
+    MarketView, tính sau mọi job analyst."""
+    old = t0 - minutes(15)
+    env.put_all(old, tag="old")                                  # event hết hạn đúng t0
+    env.runner.tick(old)
+    h = invalidate_handler(env.runner)
+    env.put("event", t0, tag="new")                              # EVENT_CALENDAR chạy trước
+    res = h.run(_expired("event", "", t0), t0)                   # INVALIDATE_MARKETVIEW
+    assert res == f"deferred:{FA}"
+    for aid in ("macro", "regime", "technical"):                 # các job sau theo chữ cái
+        env.put(aid, t0, tag="new")
+    env.runner.tick(t0)                                          # việc mỗi nhịp: Fusion
+    at_t0 = [sv for sv in env.views.computed_between(old, t0) if sv.computed_at == t0]
+    assert len(at_t0) == 1
+    assert at_t0[0].view.expires_at == t0 + minutes(15)          # theo event mới (sớm nhất)
+    assert env.views.current(scope(FA), t0 + minutes(3)) is not None   # không hụt 04:02 → 04:10
+
+
+def test_invalidate_handler_rejection_applied_by_periodic_same_tick(env, t0):
+    """Job vô hiệu chỉ đánh dấu; Fusion cuối cùng nhịp vẫn vô hiệu MarketView khi bắt buộc hết hạn
+    (2-C06) — cùng ``now``, không chậm hơn trước."""
+    env.put_all(t0 - minutes(1))
+    env.runner.tick(t0)
+    mv = env.views.current(scope(FA), t0)
+    at = mv.expires_at
+    assert invalidate_handler(env.runner).run(_expired("event", "", at), at) == f"deferred:{FA}"
+    assert env.runner.tick(at) == {FA: "fusion:rejected"}
+    assert env.views.current(scope(FA), at) is None
+
+
+@pytest.mark.parametrize("kind", ["memory", "sqlite"])
+def test_orchestrator_day_no_gap_when_global_expiry_meets_candle_close(kind, tmp_path, t0):
+    """Soát luồng thật (bộ điều phối + việc mỗi nhịp) 4 giờ, nhịp 1 phút: Lịch hết hạn đúng lúc nến
+    M15 đóng (như máy người dùng 07–14/12). Phải: mỗi nhịp tối đa một MarketView, và MarketView
+    còn hạn ở **mọi phút** (trước sửa: bản cũ thắng hòa → hụt tới nhịp kích hoạt sau)."""
+    from datetime import timedelta
+
+    from gold_trading.orchestrator.dispatcher import Handler
+    from gold_trading.orchestrator.model import Event, EventType, OrchestratorStore
+    from gold_trading.orchestrator.runner import OrchestratorRunner
+
+    e = Env(kind, tmp_path)
+    start = t0 - minutes(15)
+    for aid in ("macro", "news", "positioning"):
+        e.put(aid, start, tag="long", ttl=24 * 60)
+    for aid in ("event", "regime", "technical"):
+        e.put(aid, start, tag="init")
+
+    def writer(aid, as_of):
+        def run(ev, now):
+            e.put(aid, as_of(ev, now), computed_at=now, tag=f"{now:%H%M}")
+            return f"{aid}:stored"
+        return Handler(f"{aid}-sim", run)
+
+    candle = lambda ev, now: ev.occurred_at            # noqa: E731
+    handlers = {"TECHNICAL": writer("technical", candle), "REGIME": writer("regime", candle),
+                "EVENT_CALENDAR": writer("event", lambda ev, now: now),
+                "INVALIDATE_MARKETVIEW": invalidate_handler(e.runner)}
+    orch = OrchestratorStore()
+    r = OrchestratorRunner(orch=orch, candle_store=None, record_store=None, analyst_store=e.outs,
+                           handlers=handlers, periodic=(e.runner.tick,))
+    end = t0 + timedelta(hours=4)
+    ms200 = timedelta(milliseconds=200)        # nến biết SAU lúc Lịch hết hạn (đúng số liệu 14/12)
+    t = start
+    while t <= end:
+        if (t - start) % minutes(15) == timedelta(0) and t > start:
+            orch.record_events([Event(EventType.CANDLE_CLOSED, f"MT5:{FA}:XAUUSD:M15",
+                                      f"{(t - minutes(15)).isoformat()}:r0",
+                                      occurred_at=t, known_at=t + ms200)],
+                               recorded_at=t + ms200)
+        r.tick(t + timedelta(seconds=2))       # như máy: nến biết 04:00:00.209, nhịp 04:00:02
+        t += minutes(1)
+    views = e.views.computed_between(start - minutes(1), end)
+    per_tick: dict = {}
+    for sv in views:
+        per_tick[sv.computed_at] = per_tick.get(sv.computed_at, 0) + 1
+    assert max(per_tick.values()) == 1
+    missing = [m for m in range(int((end - t0) / minutes(1)))
+               if e.views.current(scope(FA), t0 + minutes(m) + timedelta(seconds=30)) is None]
+    assert len(per_tick) >= 16                                   # mỗi nến ít nhất một lần
+    assert missing == []

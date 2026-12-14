@@ -30,7 +30,7 @@ from gold_trading.intelligence.snapshot_builder import SnapshotRecord, snapshot_
 
 log = logging.getLogger("gold_trading.intelligence")
 
-HANDLER_VERSION = "fusion-job-1"
+HANDLER_VERSION = "fusion-job-2"   # 14/12: job vô hiệu chỉ đánh dấu, Fusion cuối nhịp tính
 QUALITY_REJECTED = "QUALITY_REJECTED"
 
 
@@ -80,6 +80,10 @@ class FusionRunner:
         self._last[feed] = key
         return "fusion:stored" if stored else "fusion:unchanged"
 
+    def mark_stale(self, feed: str) -> None:
+        """Bỏ bộ nhớ đệm của nguồn → việc mỗi nhịp chắc chắn tính lại (job vô hiệu MarketView)."""
+        self._last.pop(feed, None)
+
     def tick(self, now: datetime) -> dict[str, str]:
         """Việc mỗi nhịp của orchestrator: mọi nguồn giá đang dùng. Lỗi một nguồn không chặn nguồn
         khác (nguồn lỗi không có MarketView mới → MarketView cũ hết hạn → không tín hiệu)."""
@@ -96,8 +100,14 @@ class FusionRunner:
 
 def invalidate_handler(runner: FusionRunner):
     """Job ``INVALIDATE_MARKETVIEW`` (output analyst hết hạn mà chưa có kết quả mới — ORC-07):
-    tính lại ngay cho nguồn giá bị ảnh hưởng (analyst toàn cục → mọi nguồn) → bắt buộc hết hạn thì
-    Gate ``REJECTED`` → vô hiệu MarketView hiện hành nếu còn hạn."""
+    **chỉ đánh dấu** nguồn giá bị ảnh hưởng (analyst toàn cục → mọi nguồn); việc mỗi nhịp
+    ``FusionRunner.tick`` — chạy **sau** mọi job analyst của cùng nhịp, cùng ``now`` — tính lại:
+    bắt buộc hết hạn → Gate ``REJECTED`` → vô hiệu MarketView hiện hành (2-C06).
+
+    Không tự tính MarketView (14/12/2026, kiem-mv Gate GĐ4): job này chạy trước ``REGIME`` /
+    ``TECHNICAL`` (thứ tự chữ cái) → MarketView dựng từ kết quả cũ sắp hết hạn, cùng ``as_of`` /
+    ``computed_at`` với bản Fusion cuối nhịp → ``latest`` phân định hòa bằng mã băm → bản cũ có lúc
+    thắng → hết hạn sau ~2 phút, thiếu MarketView 9–12 phút. Mỗi nhịp một nơi sinh MarketView."""
     from gold_trading.analysts.framework import GLOBAL_SOURCE
     from gold_trading.orchestrator.dispatcher import Handler
     from gold_trading.orchestrator.model import EventType
@@ -113,8 +123,9 @@ def invalidate_handler(runner: FusionRunner):
         targets = feeds if feed is None else [f for f in feeds if f == feed]
         if not targets:
             return "skipped:feed_inactive"
-        res = {f: runner.run_feed(f, now) for f in targets}
-        return ";".join(f"{f or '-'}={r}" for f, r in sorted(res.items()))
+        for f in targets:
+            runner.mark_stale(f)
+        return "deferred:" + ",".join(f or "-" for f in sorted(targets))
 
     return Handler(HANDLER_VERSION, run, deadline=timedelta(seconds=30), max_attempts=3,
                    fatal=(ValueError,))

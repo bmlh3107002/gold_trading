@@ -57,7 +57,7 @@
 
 ### Bước 7 — Gate GĐ4
 - [x] Mọi case 4-C01..C07 có test (ghi tên test vào bảng case) (2026-11-15)
-- [~] MarketView sinh liên tục trên dữ liệu thật, vô hiệu đúng, tái dựng được từ manifest, hiển thị trên Tổng quan (kiểm trên máy — mục dưới) (2026-11-15: lệnh `cli kiem-mv` (chỉ đọc) — tái dựng snapshot + tính lại Gate + Fusion so bản đã lưu, độ phủ giờ mở, khoảng trống ≥ 30 phút, lý do vô hiệu; 17 test; soát trên DB soát 5b: 542 / 542 khớp, phủ 97,1 %. **Còn: chạy trên máy** — mục 1 + 3 dưới)
+- [~] MarketView sinh liên tục trên dữ liệu thật (**14/12 `kiem-mv --hours 168`: khớp 100 %, phủ 96,9 %; 12 khoảng hụt 9–12 phút = lỗi thật job vô hiệu tự tính MarketView giữa nhịp → sửa `fusion-job-2`; chờ dựng lại + kiểm lại**), vô hiệu đúng, tái dựng được từ manifest, hiển thị trên Tổng quan (kiểm trên máy — mục dưới) (2026-11-15: lệnh `cli kiem-mv` (chỉ đọc) — tái dựng snapshot + tính lại Gate + Fusion so bản đã lưu, độ phủ giờ mở, khoảng trống ≥ 30 phút, lý do vô hiệu; 17 test; soát trên DB soát 5b: 542 / 542 khớp, phủ 97,1 %. **Còn: chạy trên máy** — mục 1 + 3 dưới)
 - [ ] **Gate GĐ1 → GĐ2 → GĐ3 đã đóng** (DEC-23)
 - [ ] Người dùng xác nhận
 
