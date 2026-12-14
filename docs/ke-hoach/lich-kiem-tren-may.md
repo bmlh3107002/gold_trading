@@ -40,6 +40,12 @@
 
 - [ ] **Sau lần dựng lại ở trên, ngày bạn chọn (không tối thứ Sáu, không trong khung tin) — Gate GĐ5 (kế hoạch giao dịch, chỉ PAPER):** GĐ5 đã ở `develop` (17/11); làm bước A–E ở [`GD5-ke-hoach.md`](GD5-ke-hoach.md) mục "Kiểm trên máy người dùng (Gate GĐ5)": mở trang Rủi ro, nhập hồ sơ + phí, bắt đầu sổ paper, chạy `cli kha-thi`, sau 1–2 ngày xác nhận MT5 **không có lệnh mới nào**.
 
+## Tuần 14–18/12 (Gate GĐ4)
+
+- [ ] **Thứ Tư 16/12, 20:20–20:45 — doanh số bán lẻ Census (20:30):** trang Tổng quan, thẻ "Nhận định thị trường" có cờ "Đang trong cửa sổ công bố" cùng băng đỏ → chụp màn hình. Sau 20:35 (không bắt buộc): `docker compose exec backend python -m gold_trading.ingestion.cli lich --days 3` → gửi nội dung.
+- [ ] **Bất kỳ lúc thị trường mở:** chụp thẻ "Nhận định thị trường" (MKV-03).
+- [ ] **Sau 23:00 thứ Năm 17/12 hoặc sáng thứ Sáu 18/12 (chỉ đọc):** `docker compose exec backend python -m gold_trading.ingestion.cli kiem-mv --hours 72 --den 2026-12-17T16:00` → gửi toàn bộ nội dung (kiểm bản sửa `fusion-job-2`, dựng 14/12 ~22:47 VN).
+
 ## Quyết định cần bạn ở Gate (không phải thao tác máy)
 
 - **GĐ1:** doanh số bán lẻ (Census chặn Việt Nam) — lịch chép tay / số qua FRED / bỏ hẳn; ETF GLD/IAU — xin phép bằng văn bản / bỏ hẳn; xác nhận bản sao lưu tự động có dữ liệu mới.
