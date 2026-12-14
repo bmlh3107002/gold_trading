@@ -45,8 +45,8 @@
 
 ### Bước 8 — Gate GĐ3
 - [x] 6 analyst có thiết kế + test case + thẻ giao diện; mọi case 3-C01..C10 có test (2026-11-15: bảng case ghi theo từng analyst + tên test; vá Macro 3-C04, News 3-C08)
-- [ ] Chạy song song trên dữ liệu thật ≥ 5 ngày giao dịch; mỗi output truy được về input
-- [ ] **Gate GĐ1 và GĐ2 đã đóng** (DEC-22)
+- [x] Chạy song song trên dữ liệu thật ≥ 5 ngày giao dịch; mỗi output truy được về input (14/12: 6 analyst có kết quả mỗi ngày 07–11/12; 5 analyst 0 thiếu `input_digest`, Technical có `input_hash` + replay tính lại 526 khớp)
+- [x] **Gate GĐ1 và GĐ2 đã đóng** (DEC-22) (GĐ1 06/12, GĐ2 14/12)
 - [ ] Người dùng xác nhận
 
 ## Kiểm trên máy người dùng (điền khi tới)
@@ -60,7 +60,7 @@
 4. **Bước 5 (COT)** — cùng lần dựng lại thứ Hai 16/11: thẻ **"Vị thế quỹ đầu cơ (COT)"**: dòng vàng "Báo cáo chốt ngày … — trễ … ngày"; vị thế ròng khớp số trên `cftc.gov/dea/futures/deacmxsf.htm` khối GOLD (long − short cột không thương mại); "Mức đông đúc: Chưa đủ lịch sử" — **đúng** (cần 52 tuần). Sau tối thứ Hai (COT chốt 10/11 công bố 16/11 do lễ) báo cáo mới hiện trong vòng vài phút sau khi hệ thống nạp.
 
 5. **Bước 7c (ngưỡng R3/R5)** — khoảng thứ Sáu 20/11 (cùng lúc đo dung lượng): `docker compose exec backend python -m gold_trading.ingestion.cli nguong --days 5` → gửi toàn bộ nội dung cho người phát triển. Chỉ đọc, không đổi gì.
-   - **21/11 (sáng thứ Bảy) — kết quả:** ngưỡng hiện hành R3 8× trung vị biên độ, R5 3× trung vị spread (cửa sổ 300 nến). MetaQuotes-Demo / XAUUSD **422 nến M15** (16/11 03:30 → 20/11 20:45 UTC; đúng số nến lịch: 70 + 3 × 88 + 88, kể cả đêm 6a đã nạp bù). R3 biên độ / trung vị: p50 1,14 · p90 2,28 · p99 4,19 · lớn nhất **5,32** → vượt 8×: **0**; R3 khoảng nhảy: p99 0,10 · lớn nhất 4,27 → **0**; R5 spread / trung vị: p50 1,00 · p99 1,77 · lớn nhất **1,77** → vượt 3×: **0**. Gồm cả ngày DOL 19/11 (vàng −1,9 %). **Quyết định (người phát triển, chờ người dùng xác nhận ở Gate GĐ3): giữ nguyên ngưỡng** — không chặn nhầm lần nào; ngưỡng có biên an toàn (lớn nhất 5,3× < 8×; 1,8× < 3×); hạ ngưỡng chưa có căn cứ (5 ngày chưa có cú giật thật để thử). Xem lại sau NFP 04/12 (cú giật lớn đầu tiên) bằng `nguong --days 14`.
+   - **21/11 (sáng thứ Bảy) — kết quả:** ngưỡng hiện hành R3 8× trung vị biên độ, R5 3× trung vị spread (cửa sổ 300 nến). MetaQuotes-Demo / XAUUSD **422 nến M15** (16/11 03:30 → 20/11 20:45 UTC; đúng số nến lịch: 70 + 3 × 88 + 88, kể cả đêm 6a đã nạp bù). R3 biên độ / trung vị: p50 1,14 · p90 2,28 · p99 4,19 · lớn nhất **5,32** → vượt 8×: **0**; R3 khoảng nhảy: p99 0,10 · lớn nhất 4,27 → **0**; R5 spread / trung vị: p50 1,00 · p99 1,77 · lớn nhất **1,77** → vượt 3×: **0**. Gồm cả ngày DOL 19/11 (vàng −1,9 %). **Quyết định (người phát triển, chờ người dùng xác nhận ở Gate GĐ3): giữ nguyên ngưỡng** — không chặn nhầm lần nào; ngưỡng có biên an toàn (lớn nhất 5,3× < 8×; 1,8× < 3×); hạ ngưỡng chưa có căn cứ (5 ngày chưa có cú giật thật để thử). Xem lại sau NFP 04/12 (cú giật lớn đầu tiên) bằng `nguong --days 14`. **14/12 `nguong --days 14`:** R3 chạm 2 lần, đều đúng giờ công bố (NFP 04/12 9,04×, FOMC 09/12 8,37×); R5 0 lần (lớn nhất 2,20×) → đề xuất giữ nguyên, chờ người dùng xác nhận.
    - **Ghi chú — cờ `regime:SPIKE_IN_INPUT:candles` thấy 19/11 20:45:** không mâu thuẫn với 0 lần vượt ở trên. Regime đếm điểm cực đoan trên **cả cửa sổ ~1.212 nến M15 (~13 ngày giao dịch)** (`analysts/regime.py`: `whole = assess_window(window)`, cùng hệ số 8× nhưng trung vị của cả cửa sổ, tính cả khoảng nhảy qua cuối tuần), còn `nguong --days 5` chỉ xét 5 ngày, cửa sổ 300 nến, bắt đầu sau lần mở cửa thứ Hai. Nguồn của cờ có thể là một nến trước 16/11 hoặc khoảng nhảy cuối tuần 13→16/11 — **chưa xác định**; ảnh hưởng: confidence regime bị chặn ≤ 0,5 (hướng an toàn). Nhật ký GĐ1 19/11 ghi "nến giật quanh giờ công bố" là phỏng đoán chưa kiểm — sửa ở nhật ký GĐ1 21/11.
 
 ## Prompt cho phiên mới
