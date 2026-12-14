@@ -104,14 +104,16 @@ class InMemoryAnalystOutputStore:
                          computed_at, scope.source)
 
     def expired_unreplaced(self, lo: datetime, hi: datetime) -> list[ExpiredOutput]:
-        """``lo < expires_at <= hi`` và không có kết quả cùng chuỗi tính sau nó, trước khi nó hết
-        hạn (GĐ2 ORC-07). Chỉ dựa vào dữ liệu đã lưu → tính lại được."""
+        """``lo < expires_at <= hi``, đã tính tại ``hi`` (``computed_at <= hi``) và không có kết quả
+        cùng chuỗi tính sau nó, trước khi nó hết hạn (GĐ2 ORC-07). Chỉ dựa vào dữ liệu đã lưu → tính
+        lại được. ``computed_at <= hi``: chạy thật luôn đúng; replay (đọc cả kho) không được thấy
+        kết quả chưa tính ở mốc quét (Gate GĐ2 14/12: kết quả tính lại lúc mở phiên đã hết hạn)."""
         with self._lock:
             rows = list(self._rows)
         out = []
         for (s, t, src, f, r) in rows:
             o = r.output
-            if not (lo < o.expires_at <= hi):
+            if not (lo < o.expires_at <= hi) or r.computed_at > hi:
                 continue
             newer = any((s2, t2, src2, f2) == (s, t, src, f)
                         and r2.output.analyst_id == o.analyst_id
@@ -215,7 +217,7 @@ class SqlAnalystOutputStore:
         c = analyst_outputs.c
         cand = (select(c.analyst_id, c.symbol, c.timeframe, c.source, c.feed_id, c.output_id,
                        c.expires_at, c.computed_at)
-                .where(c.expires_at > lo, c.expires_at <= hi))
+                .where(c.expires_at > lo, c.expires_at <= hi, c.computed_at <= hi))
         out = []
         with self.engine.connect() as conn:
             for m in conn.execute(cand).all():

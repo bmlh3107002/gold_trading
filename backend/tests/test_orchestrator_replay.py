@@ -295,3 +295,58 @@ def test_main_empty_log_still_exit_2(tmp_path, monkeypatch, capsys):
     assert RP.main([]) == 2
     out, err = capsys.readouterr()
     assert out == "Nhật ký sự kiện trống — bộ điều phối chưa chạy lần nào.\n" and err == ""
+
+
+@pytest.fixture(params=["memory", "sqlite"])
+def out_store(request, tmp_path):
+    if request.param == "memory":
+        return InMemoryAnalystOutputStore()
+    repo = SqlRepository.from_url(f"sqlite:///{tmp_path / 'late.db'}")
+    repo.create_all()
+    return SqlAnalystOutputStore(repo.engine)
+
+
+def test_replay_ignores_outputs_not_yet_computed_born_expired_late(out_store):
+    """Tình huống thật 08/12/2026 (Gate GĐ2): kết quả cùng ``as_of`` được tính lại lúc thị trường
+    mở lại (23:00 UTC) khi **đã hết hạn** từ 21:17 — trễ hơn ``OVERLAP`` 15 phút nên lần quét thật
+    không sinh ``OUTPUT_EXPIRED``. Replay trước đây đọc cả kết quả **chưa được tính** ở mốc 21:17
+    (nhìn trước tương lai) → sinh thêm 2 sự kiện → KHÔNG ĐẠT. Replay phải trùng chạy thật."""
+    from gold_trading.analysts.framework import GLOBAL_SCOPE
+    from gold_trading.orchestrator import scanner
+
+    from .test_analyst_framework import T0, good, toy
+    o1 = toy(good(), T0)                                   # hết hạn T0 + 1h
+    o2 = toy(good(), T0 + 70 * M)                          # chuỗi tiếp, hết hạn T0 + 2h10
+    late = toy(good(), T0, version="toy-1.0.1")            # cùng as_of, tính lại khi đã hết hạn
+    assert late.output_id != o1.output_id and late.expires_at == o1.expires_at
+    writes = [(T0 + 5 * S, o1), (T0 + 70 * M, o2), (T0 + 140 * M, late)]
+
+    live, done, t, end = OrchestratorStore(), set(), T0, T0 + 180 * M
+    while t <= end:                                         # quét thật mỗi phút, ghi dần
+        for at, o in writes:
+            if at <= t and o.output_id not in done:
+                out_store.append_scoped(o, GLOBAL_SCOPE, computed_at=at)
+                done.add(o.output_id)
+        scanner.scan(orch=live, candle_store=None, record_store=None,
+                     analyst_store=out_store, now=t)
+        t += M
+    live_ids = sorted(e.event_version for e in live.events(until=end))
+    assert live_ids == sorted(scanner.expired_version(o.output_id) for o in (o1, o2))
+
+    mem = RP.replay_events(candle_store=None, record_store=None, analyst_store=out_store,
+                           start=T0, end=end)
+    assert sorted(e.event_version for e in mem.events(until=end)) == live_ids
+
+
+def test_expired_unreplaced_skips_outputs_computed_after_hi(out_store):
+    """Kết quả ``computed_at`` sau mốc quét chưa tồn tại ở mốc đó → không được coi là đã hết hạn
+    (point-in-time). Chạy thật không đổi: mọi kết quả đã ghi đều có ``computed_at <= now``."""
+    from gold_trading.analysts.framework import GLOBAL_SCOPE
+
+    from .test_analyst_framework import T0, good, toy
+    o = toy(good(), T0)                                    # hết hạn T0 + 1h
+    out_store.append_scoped(o, GLOBAL_SCOPE, computed_at=T0 + 3 * 60 * M)
+    assert out_store.expired_unreplaced(T0, T0 + 60 * M) == []         # chưa tính ở mốc này
+    assert out_store.expired_unreplaced(T0, T0 + 3 * 60 * M - S) == []
+    got = out_store.expired_unreplaced(T0, T0 + 3 * 60 * M)            # đã tính (computed = hi)
+    assert [x.output_id for x in got] == [o.output_id]

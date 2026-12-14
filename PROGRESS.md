@@ -3,11 +3,11 @@
 > File này **ngắn** và được nạp tự động mỗi lượt (qua `CLAUDE.md`). Chỉ giữ trạng thái hiện tại. Chi tiết nằm theo giai đoạn ở `docs/giai-doan/` — mỗi phiên chỉ mở **file của giai đoạn đang làm**.
 > Đặc tả gốc: `docs/huong-dan-chuc-nang/` (01–12). Sơ đồ: `docs/mo-hinh/`. Ghi chú kỹ thuật (bảng thành phần, quy ước code): `docs/ghi-chu-ky-thuat.md` — chỉ đọc mục liên quan.
 
-**Cập nhật lần cuối:** 2026-12-06 · **Nhánh làm việc:** `develop`
+**Cập nhật lần cuối:** 2026-12-14 · **Nhánh làm việc:** `develop`
 
 ## Trạng thái hiện tại
 
-- **Đang làm: Gate GĐ2** (GĐ1 **đã đóng 06/12**, người dùng xác nhận). Dựng chung trên máy xong 06/12 21:52 VN (14:52 UTC) — mốc `replay --since 2026-12-06T14:52`; sau dựng: ING-35, sao lưu, `lich --days 60`, `kiem-mv --den` 24/11 (Gate GĐ4: 184 phút thiếu đều rõ) đạt. Lịch: [`lich-kiem-tren-may.md`](docs/ke-hoach/lich-kiem-tren-may.md).
+- **Đang làm: Gate GĐ2** (GĐ1 **đã đóng 06/12**, người dùng xác nhận). Dựng chung trên máy xong 06/12 21:52 VN (14:52 UTC) — mốc `replay --since 2026-12-06T14:52`; sau dựng: ING-35, sao lưu, `lich --days 60`, `kiem-mv --den` 24/11 (Gate GĐ4: 184 phút thiếu đều rõ) đạt. **14/12 replay `--since`: lệch 2 / 7.776** (replay nhìn trước kết quả chưa tính — sửa `expired_unreplaced`, chạy thật không đổi) → dựng lại `backend` + chạy lại cùng mốc. Lịch: [`lich-kiem-tren-may.md`](docs/ke-hoach/lich-kiem-tren-may.md).
 - **GĐ1: ĐÓNG 06/12** (ING-29 hoãn). NFP 04/12 khớp BLS bảng A + B. Chuyển tiếp: giờ broker đêm Giáng sinh 24/12, ổ đĩa 81 %, trang Nguồn dữ liệu nên liếc lại (không gửi ảnh khi đóng). `cli lich` in kỳ / rev / đơn vị + bảng sửa số có BLS (06/12, chỉ hiển thị).
 - **GĐ2:** code xong (DEC-19). **04/12 NFP:** độ trễ ~6 giây (đạt), băng đỏ 20:15 → 20:45 (đạt); **replay KHÔNG ĐẠT** — lỗi thật khóa `OUTPUT_EXPIRED` cắt 64 ký tự (macro hết hạn sau lần đầu bị bỏ; không lọt dữ liệu quá hạn vì Risk kiểm hạn) → **DEC-31** sửa ở `develop` 04/12 + `replay --since`; Gate GĐ2: sau lần dựng chung, vài ngày giao dịch → `replay --since <giờ dựng>` ĐẠT. 06/12: replay in tiến độ (stderr), lên máy cùng lần dựng chung.
 - **GĐ3 / GĐ4:** code xong (DEC-22, DEC-23); `nguong` ~20/11, `kiem-mv` 18/11 + 24/11; đóng sau GĐ1 → GĐ2 (→ GĐ3 → GĐ4).
@@ -54,4 +54,4 @@ cd frontend && npm install && npm run check && npm run build
 
 Cả hệ thống bằng Docker: `ops/scripts/ci_stack.sh` (chạy trong CI).
 
-Kết quả lần cuối: **`develop` (06/12, bảng sửa số thêm BLS) backend 2901 passed (3 skipped)**; `develop` (04/12, DEC-31) 2871; `develop` (15/11) backend 2261 passed, frontend 123; nhánh chờ (16/11) backend 2330 passed (2 skipped), frontend 140; **nhánh GĐ5 (17/11, bước 10) backend 2826 passed (3 skipped), frontend 150**; ruff sạch, build đạt; mt5_gateway 206 passed (0.10.3).
+Kết quả lần cuối: **`develop` (14/12, replay không nhìn trước) backend 2905 passed (3 skipped)**; `develop` (06/12) 2901; `develop` (04/12, DEC-31) 2871; `develop` (15/11) backend 2261 passed, frontend 123; nhánh chờ (16/11) backend 2330 passed (2 skipped), frontend 140; **nhánh GĐ5 (17/11, bước 10) backend 2826 passed (3 skipped), frontend 150**; ruff sạch, build đạt; mt5_gateway 206 passed (0.10.3).
