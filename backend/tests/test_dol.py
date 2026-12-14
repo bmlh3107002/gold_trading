@@ -346,3 +346,64 @@ def test_federal_holidays_2026_match_opm():
            date(2026, 6, 19), date(2026, 7, 3), date(2026, 9, 7), date(2026, 10, 12),
            date(2026, 11, 11), date(2026, 11, 26), date(2026, 12, 25)}
     assert set(federal_holidays(2026)) == opm
+
+
+DEC10 = D.pdf_text((FIX / "ui-data-2026-12-10.pdf").read_bytes())
+
+
+def test_parse_real_release_inline_unrevised_level():
+    """Bản tin thật 10/12/2026: "an increase of 12,000 from the previous week's unrevised level of
+    181,000." (số tuần trước nằm trong câu, không có câu "was unrevised at …"). Trên máy người dùng
+    bộ đọc cũ báo PARSE_ERROR từ 10/12 → nguồn KHÔNG KHỎE (an toàn: số coi như chưa có). Số kiểm tay
+    từ bản tin: 181.000 + 12.000 = 193.000; 194.000 − 2.250 = 191.750; đơn tiếp tục 1.712.000 −
+    51.000 = 1.661.000, tuần trước sửa 1.730.000 − 18.000 = 1.712.000."""
+    rel = D.parse_release(DEC10)
+    assert rel.released_at == datetime(2026, 12, 10, 8, 30, tzinfo=D.ET)
+    v = {k: x[1] for k, x in rel.values.items()}
+    assert v == {"ICSA:2026-12-05": 193000, "ICSA:2026-11-28": 181000,
+                 "IC4WSA:2026-12-05": 191750, "IC4WSA:2026-11-28": 194000,
+                 "CCSA:2026-11-28": 1661000, "CCSA:2026-11-21": 1712000}
+
+
+def _dec10(old, new):
+    t = re.sub(r"\s+", " ", DEC10)
+    assert old in t, old
+    return t.replace(old, new, 1)
+
+
+@pytest.mark.parametrize("old,new", [
+    # số học vẫn phải khớp ở dạng mới
+    ("unrevised level of 181,000", "unrevised level of 182,000"),
+    ("unrevised average of 194,000", "unrevised average of 193,000"),
+    # dạng chưa thấy: "revised level of X" không biết số cũ → không đoán, từ chối
+    ("previous week's unrevised level of 181,000", "previous week's revised level of 181,000"),
+    # thiếu số sau "of"
+    ("unrevised level of 181,000.", "unrevised level of."),
+])
+def test_inline_unrevised_form_still_checked(old, new):
+    with pytest.raises(D.DolParseError):
+        D.parse_release(_dec10(old, new))
+
+
+def test_old_forms_still_parse_after_inline_support():
+    """Dạng cũ (12/11, 25/11) vẫn đọc như trước — không nới lỏng phần khác."""
+    assert D.parse_release(TEXT).values["ICSA:2026-11-07"][1] == 200000
+    rel = D.parse_release(D.pdf_text((FIX / "ui-data-2026-11-25.pdf").read_bytes()))
+    assert rel.values["CCSA:2026-11-14"][1] == 1697000
+
+
+def test_dec10_release_read_late_after_fix(env):
+    """Máy người dùng: bản tin 10/12 chỉ đọc được sau khi dựng bản sửa (vd. 15/12). Số vào với
+    ``available_at`` = giờ phát hành 10/12 8:30 ET nhưng ``known_at`` = lúc đọc (point-in-time
+    không thấy trước lúc đọc); không bị coi trùng / xung đột với bản tin 03/12 đã có."""
+    store, log = env
+    D.run_schedule_once(store=store, log=log, now=utc(2026, 11, 30))
+    read_at = utc(2026, 12, 15, 1, 0)
+    c = D.run_values_once(store=store, log=log, get=lambda url: (
+        (FIX / "ui-data-2026-12-10.pdf").read_bytes()), now=read_at)
+    assert c.outcome is CheckOutcome.OK and c.inserted == 6, c
+    r = store.as_of(read_at, source=D.VALUES_SOURCE, logical_key="ICSA:2026-12-05")[0]
+    assert r.payload["value"] == "193000"
+    assert r.available_at == utc(2026, 12, 10, 13, 30)
+    assert store.as_of(utc(2026, 12, 14, 23, 0), source=D.VALUES_SOURCE,
+                       logical_key="ICSA:2026-12-05") == []

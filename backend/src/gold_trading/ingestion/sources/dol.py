@@ -132,18 +132,21 @@ _EMBARGO = re.compile(
     r"([A-Z][a-z]+) (\d{1,2}), (\d{4})")
 _NUM = r"(\d{1,3}(?:,\d{3})*)"
 _CHANGE = (r"(?:an increase of " + _NUM + r"|a decrease of " + _NUM + r"|unchanged) from the "
-           r"previous week's (?:revised|unrevised) (?:level|average)")
+           r"previous week's ")
 # "revised up by 2,000" — bản tin 25/11/2026 viết thiếu "by" ("revised up 29,000"): chấp nhận cả
 # hai, số học vẫn phải khớp (``_checked``).
 _PREV = (r"The previous week's (?:level|average) was (?:revised (up|down)(?: by)? " + _NUM
          + r" from " + _NUM + r" to " + _NUM + r"|unrevised at " + _NUM + r")")
+# Sau "previous week's": (a) "(un)revised level. The previous week's level was …." (câu riêng) hoặc
+# (b) "unrevised level of 181,000." (bản tin 10/12/2026: số trong câu). Chỉ nhận (b) khi CHƯA sửa —
+# "revised level of X" không cho biết số cũ → dạng lạ, từ chối. Số học vẫn kiểm (``_checked``).
+_TAIL = (r"(?:(?:revised|unrevised) (?:level|average)\. " + _PREV
+         + r"|unrevised (?:level|average) of " + _NUM + r")\.")
 _ICSA = re.compile(r"In the week ending ([A-Z][a-z]+) (\d{1,2}), the advance figure for seasonally "
-                   r"adjusted initial claims was " + _NUM + ", " + _CHANGE + r"\. " + _PREV + r"\.")
-_IC4W = re.compile(r"The 4-week moving average was " + _NUM + ", " + _CHANGE + r"\. " + _PREV
-                   + r"\.")
+                   r"adjusted initial claims was " + _NUM + ", " + _CHANGE + _TAIL)
+_IC4W = re.compile(r"The 4-week moving average was " + _NUM + ", " + _CHANGE + _TAIL)
 _CCSA = re.compile(r"The advance number for seasonally adjusted insured unemployment during the "
-                   r"week ending ([A-Z][a-z]+) (\d{1,2}) was " + _NUM + ", " + _CHANGE + r"\. "
-                   + _PREV + r"\.")
+                   r"week ending ([A-Z][a-z]+) (\d{1,2}) was " + _NUM + ", " + _CHANGE + _TAIL)
 
 
 def _week(month: str, day: str, released: date) -> date:
@@ -161,9 +164,9 @@ def _week(month: str, day: str, released: date) -> date:
 
 def _checked(cur: str, groups: tuple) -> tuple[int, int]:
     """(giá trị tuần này, giá trị tuần trước đã sửa), sau khi kiểm số học."""
-    inc, dec, updown, by, frm, to, unrev = groups
+    inc, dec, updown, by, frm, to, unrev, inline = groups
     value = _n(cur)
-    prev = _n(to) if to else _n(unrev)
+    prev = _n(to) if to else _n(unrev) if unrev else _n(inline)
     if to:
         delta = _n(by) * (1 if updown == "up" else -1)
         if _n(frm) + delta != prev:
